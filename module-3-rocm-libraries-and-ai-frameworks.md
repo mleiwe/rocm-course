@@ -27,6 +27,14 @@ AMD Instinct GPU Hardware    CUs · MFMA engines · HBM · Infinity Fabric
 
 ROCm libraries form one discrete layer sandwiched between frameworks above and the HIP runtime below — the entire module zooms into that single highlighted layer.
 
+```mermaid
+flowchart TD
+    A["Your Application<br/>PyTorch / JAX / TensorFlow / Your Code"] --> L["ROCm Libraries ◀ focus<br/>rocBLAS · MIOpen · rocFFT …"]
+    L --> H["HIP Runtime<br/>C++ runtime API"]
+    H --> S["HSA Runtime + amdgpu Driver<br/>GPU resource manager"]
+    S --> W["AMD Instinct GPU Hardware<br/>CUs · MFMA engines · HBM · Infinity Fabric"]
+```
+
 ### ROCm Compute Libraries — What They Do and Where They're Used
 
 Map your workload to the right library:
@@ -86,6 +94,21 @@ First time: test, tune and compile. Later: look up and launch. When PyTorch call
 
 Flow (PyTorch sits outside the MIOpen boundary): PyTorch `conv2d(x, w)` → build convolution problem (shape, dtype, layout, conv params) → **FindDb hit?**
 
+```mermaid
+flowchart TD
+    A["PyTorch conv2d(x, w)<br/>build convolution problem<br/>(shape, dtype, layout, conv params)"] --> Q{"FindDb hit?"}
+    Q -->|"YES — known problem (fast reuse path)"| F1["Load selected solution from FindDb"]
+    F1 --> F2["Load optimized kernel parameters from PerfDb"]
+    F2 --> K{"Kernel cache hit?"}
+    K -->|"YES"| L["Launch convolution on GPU"]
+    K -->|"NO"| K2["Compile missing kernel<br/>update kernel cache"] --> L
+    Q -->|"NO — new problem (first-time tuning path)"| N1["Try candidate MIOpen solutions<br/>record in FindDb"]
+    N1 --> N2["Tune kernels if needed<br/>record optimized parameters in PerfDb"]
+    N2 --> N3["Compile and benchmark<br/>update kernel cache"]
+    N3 --> N4["Save best solution to FindDb"]
+    N4 --> L
+```
+
 - **YES — known problem (fast reuse path):** load selected solution from FindDb → load optimized kernel parameters from PerfDb → **Kernel cache hit?** YES → launch convolution on GPU; NO → compile missing kernel, update kernel cache → launch.
 - **NO — new problem (first-time tuning path):** try candidate MIOpen solutions, record in FindDb → tune kernels if needed, record optimized parameters in PerfDb → compile and benchmark, update kernel cache → save best solution to FindDb → launch convolution on GPU.
 
@@ -94,6 +117,12 @@ The first encounter with a convolution shape pays the full test/tune/compile/sav
 ### rocFFT — Fast Fourier Transforms
 
 Time domain → frequency domain. Backbone of signal processing, physics, spectral solvers.
+
+```mermaid
+flowchart LR
+    T["Time domain"] -->|"FFT"| F["Frequency domain"]
+    F -->|"IFFT"| T2["Time domain"]
+```
 
 - **Where you use it:** signal processing (audio, radar, telecom), physics simulations (fluid dynamics, electromagnetics), medical imaging (MRI reconstruction).
 - **What rocFFT supports:** 1D/2D/3D FFTs of arbitrary lengths; real & complex FFTs (R2C / C2R / C2C); batched FFTs (process N signals at once); precisions FP16 / FP32 / FP64.
@@ -171,6 +200,13 @@ Python-based kernel DSL for custom and fused GPU kernels.
 
 Same core PyTorch APIs and AI tools you already work with. The full stack: PyTorch (torch · autograd · compile) → ROCm libraries (rocBLAS · hipBLASLt · MIOpen · RCCL) → HIP runtime / HSA runtime / driver (HIP · HSA · amdgpu driver) → hardware (MI300X · MFMA · HBM · Infinity Fabric). Ecosystem: HF · vLLM · SGLang · TGI · Lightning.
 
+```mermaid
+flowchart TD
+    P["PyTorch<br/>torch · autograd · compile"] --> L["ROCm libraries<br/>rocBLAS · hipBLASLt · MIOpen · RCCL"]
+    L --> H["HIP runtime / HSA runtime / driver<br/>HIP · HSA · amdgpu driver"]
+    H --> W["Hardware<br/>MI300X · MFMA · HBM · Infinity Fabric"]
+```
+
 **Common AI workflows:**
 
 - **Train & fine-tune** — rapid prototyping with standard PyTorch workflows (Lightning, Hydra, W&B, Diffusers, HF); single- & multi-GPU training on Instinct (HF Transformers + PEFT, LoRA / QLoRA for LLM fine-tuning, FSDP / DeepSpeed ZeRO / Lightning).
@@ -220,6 +256,18 @@ One-line change: `model = torch.compile(model)` — default backend = TorchInduc
 
 Without `torch.compile()` (eager mode), separate ops (`conv`, `bias`, `relu`, …, `matmul`) often mean separate GPU launches and temporary memory writes. With `torch.compile()` (graph capture + fused eligible ops), the op sequence shrinks (`conv`, `fused bias + relu`, `conv`, `fused bias + relu`, `matmul`) — fewer GPU launches and temporary memory writes.
 
+```mermaid
+flowchart LR
+    subgraph EAGER["Eager mode — separate ops"]
+        direction LR
+        E1["conv"] --> E2["bias"] --> E3["relu"] --> E4["matmul"]
+    end
+    subgraph COMPILED["torch.compile() — fused ops"]
+        direction LR
+        F1["conv"] --> F2["fused bias + relu"] --> F3["conv"] --> F4["fused bias + relu"] --> F5["matmul"]
+    end
+```
+
 1. **Operator fusion** — compatible ops can be fused into one generated kernel, reducing intermediate HBM reads/writes (e.g. `bias` —HBM→ `relu` —HBM→ `add` becomes one fused pointwise kernel; conv + bias + relu → fused bias + relu conv; matmul + bias + add → fused).
 2. **Fewer launches** — each kernel launch has overhead. Fewer launches reduce CPU overhead and GPU idle time.
 3. **Memory planning** — compiler can reuse temporary storage and avoid some temporary tensor writes (eager: separate temp HBM regions; compiled: can reuse temp buffers).
@@ -240,6 +288,22 @@ AMD's NCCL counterpart for ROCm GPU collectives in `torch.distributed`, DeepSpee
 | **All-to-All** | Each GPU contributes 1 chunk per destination and receives 1 from each destination | MoE token routing (tokens → expert GPU) |
 
 *(Subscript digits encode source GPUs for reduce-scatter and destination GPUs for all-to-all; placing letters together denotes concatenation.)*
+
+```mermaid
+flowchart LR
+    subgraph RCCL["RCCL collectives across GPUs"]
+        direction TB
+        AR["All-Reduce<br/>every GPU has Σ"]
+        AG["All-Gather<br/>all receive the concatenated array"]
+        RS["Reduce-Scatter<br/>each receives 1 reduced chunk"]
+        BC["Broadcast<br/>one-to-many"]
+        AA["All-to-All<br/>each receives 1 chunk per destination"]
+    end
+    G0["GPU 0"] --> RCCL
+    G1["GPU 1"] --> RCCL
+    G2["GPU 2"] --> RCCL
+    G3["GPU 3"] --> RCCL
+```
 
 **Hardware mapping — topology-aware path and algorithm selection:** within a node, xGMI / Infinity Fabric or PCIe; across nodes, RoCE, InfiniBand, or TCP/IP.
 

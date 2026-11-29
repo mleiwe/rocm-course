@@ -35,6 +35,12 @@ Each new CDNA generation roughly doubles peak AI throughput, expands memory and 
 
 From the full board down to one CU's internals — three panels side by side, each zooming into the one before it (package → XCD → CU):
 
+```mermaid
+flowchart TD
+    P["Full package<br/>8 XCDs + 8 HBM3 stacks + PCIe 5 + Infinity Fabric + Infinity Cache<br/>192 GB HBM3 · 256 MB Infinity Cache on the I/O dies"] -->|"zoom in"| X["One XCD (Accelerator Complex Die)<br/>38 active CUs + 4 MB L2 cache shared by the die's CUs<br/>(304 active CUs total across 8 XCDs)"]
+    X -->|"zoom in"| C["One CU<br/>4 SIMDs (SIMD 0–3) × 16 ALUs + MFMA (matrix engine) + scalar unit<br/>+ LDS (64 KB) + register file + L1 (32 KB)"]
+```
+
 1. **Full package** = 8 XCDs + 8 HBM3 stacks + PCIe 5 + Infinity Fabric + Infinity Cache. The HBM stacks sandwich the XCD grid; 192 GB HBM3 · 8 stacks; 256 MB Infinity Cache on the I/O dies.
 2. **One XCD** (Accelerator Complex Die) = 38 active CUs + 4 MB L2 cache shared by the die's CUs (304 active CUs total across 8 XCDs).
 3. **One CU** = 4 SIMDs (SIMD 0–3) × 16 ALUs + MFMA (matrix engine) + scalar unit + LDS (64 KB) + register file + L1 (32 KB) — 64 ALUs + MFMA, the building block.
@@ -59,6 +65,15 @@ The matrix engine computes a full multiply-accumulate tile (D = A × B + C) in a
 ## 2. Memory Hierarchy
 
 Bandwidth climbs and latency drops the closer data sits to the CU. The slide shows a six-layer pyramid (narrowest/fastest at top, widest/slowest at bottom), capacities for MI300X:
+
+```mermaid
+flowchart TD
+    R["Registers (VGPRs)<br/>up to 256 VGPRs/thread · ~100s of TB/s · ~0 cycles"] --> L["LDS (shared memory)<br/>64 KB per CU · ~10s of TB/s · ~tens of cycles"]
+    L --> L1["L1 cache<br/>32 KB per CU · ~10s of TB/s · ~tens of cycles"]
+    L1 --> L2["L2 cache<br/>4 MB per XCD (32 MB total) · ~34 TB/s · ~hundreds of cycles"]
+    L2 --> IC["Infinity Cache<br/>256 MB · ~17 TB/s · ~hundreds of cycles (> L2)"]
+    IC --> HBM["HBM (global memory)<br/>192 GB · ~5.3 TB/s · ~hundreds of cycles (slowest)"]
+```
 
 | Level | Capacity | Bandwidth | Latency |
 |---|---|---|---|
@@ -90,6 +105,13 @@ Bandwidth climbs and latency drops the closer data sits to the CU. The slide sho
 
 The slide shows four panels in a zoom-in chain — grid → block → wavefront → SIMD:
 
+```mermaid
+flowchart TD
+    G["GRID<br/>array of blocks"] --> B["BLOCK<br/>up to 1024 threads"]
+    B --> W["WAVEFRONT<br/>64 threads executed in lockstep on the hardware"]
+    W --> S["SIMD<br/>16 lanes · 16 lanes per cycle → 64 threads over 4 cycles"]
+```
+
 - **GRID** — array of blocks.
 - **BLOCK** — up to 1024 threads.
 - **WAVEFRONT** — 64 threads executed in lockstep on the hardware.
@@ -110,6 +132,20 @@ Single Instruction, Multiple Threads — one instruction carried out in lockstep
 Keeping many wavefronts in flight hides memory latency. (Recall: a wavefront is a group of 64 threads that executes the same instruction in lockstep on ONE SIMD.)
 
 The slide maps wavefront groups onto the four SIMDs of a CU (WF A,B,C… » SIMD 0; WF G,H,I… » SIMD 1; etc.) and shows a Gantt-style timeline of three wavefronts on a single SIMD over time: WF A runs, stalls on HBM, then resumes; WF B is ready, runs while A is stalled, and finishes; WF C stays ready.
+
+```mermaid
+flowchart LR
+    subgraph CU["One CU — wavefront groups on 4 SIMDs"]
+        S0["SIMD 0<br/>WF A, B, C…"]
+        S1["SIMD 1<br/>WF G, H, I…"]
+        S2["SIMD 2<br/>WF M, N, O…"]
+        S3["SIMD 3<br/>WF U, V, W…"]
+    end
+    subgraph TL["One SIMD over time"]
+        direction LR
+        T1["WF A runs"] --> T2["WF A stalls on HBM<br/>WF B runs"] --> T3["WF B finishes<br/>WF A resumes · WF C ready"]
+    end
+```
 
 - **On memory stall:** when wavefront A stalls on HBM, the scheduler switches to wavefront B in the next cycle — zero context-switch cost.
 - **More waves = more hiding:** each CDNA 3 CU can keep up to 32 wavefronts in flight — that's the depth of the latency-hiding pipeline.

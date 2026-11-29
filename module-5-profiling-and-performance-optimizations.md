@@ -27,6 +27,10 @@ Does HBM bandwidth or compute throughput set the kernel's performance ceiling? A
 
 The roofline chart: a cyan diagonal rises from the origin (the "memory bandwidth ceiling") to the gray **ridge point**, then a horizontal orange line extends right (the "compute-throughput ceiling"). A dashed divider drops from the ridge point, splitting the chart into the bandwidth-limited region (memory-bound, left) and the compute-limited region (compute-bound, right). Example kernels: **SAXPY at I = 0.17** sits on the diagonal far left of the ridge; **high-intensity GEMM** sits just below the compute ceiling far right.
 
+![Roofline model for an MI300X FP32 example](./assets/roofline-mi300x.svg)
+
+*(The ridge point sits where the diagonal meets the horizontal ceiling; SAXPY at I ≈ 0.17 lies far left on the diagonal, high-intensity GEMM far right under the compute ceiling.)*
+
 **Example: FP32 SAXPY (y = a·x + y)**
 
 - Floating-point operations: 1 multiply (a·x) + 1 add (+y) = 2 FLOPs
@@ -71,6 +75,15 @@ $ rocprofv3 --pmc <selected counters> --output-format csv -- ./app
 ### How to Improve Performance
 
 Use profiling and roofline analysis to identify the dominant limit, then choose an optimization that targets it. The slide is a top-down decision flow:
+
+```mermaid
+flowchart TD
+    P["Profile<br/>rocprofv3 --kernel-trace --stats -- ./app"] --> Q1{"Is GPU work fragmented?<br/>(many short kernels or gaps between launches?)"}
+    Q1 -->|"Yes"| O["Overhead-dominated<br/>Tell: many short kernels or large gaps; little useful work per launch<br/>Optimize: batch or fuse work, reduce launches and synchronization,<br/>increase useful work per launch"]
+    Q1 -->|"No"| Q2{"What sets the performance ceiling?<br/>(HBM bandwidth or compute throughput?)"}
+    Q2 -->|"HBM bandwidth"| M["Memory-bound<br/>Tell: left of the ridge; HBM bandwidth sets the ceiling<br/>Optimize: move fewer bytes, coalesce accesses, reuse data"]
+    Q2 -->|"Compute throughput"| C["Compute-bound<br/>Tell: right of the ridge; compute throughput sets the ceiling<br/>Optimize: optimized libraries or instructions, reduce unnecessary work,<br/>lower precision where accuracy permits"]
+```
 
 1. **Profile:** `rocprofv3 --kernel-trace --stats -- ./app`
 2. **Is GPU work fragmented?** (many short kernels or gaps between launches?)
@@ -142,6 +155,12 @@ This thread maps to logical element `A[5][6]`, stored at linear location `A[41]`
 
 The slide visualizes the mapping: an 8×8 thread grid covers the 7×7 matrix (teal in-bounds cells, gray out-of-bounds padding), with red boundaries partitioning it into four 4×4 blocks labeled `blockIdx = (0,0)` … `(1,1)`; the worked-example element `A[5][6]` is highlighted.
 
+```mermaid
+flowchart TD
+    G["8×8 thread grid covering the 7×7 matrix<br/>teal = in-bounds · gray = out-of-bounds padding"] --> B["Four 4×4-thread blocks<br/>blockIdx = (0,0) … (1,1)"]
+    B --> E["Worked example<br/>blockIdx = (1,1), threadIdx = (2,1)<br/>col = 6, row = 5 → A[5][6] = A[41]"]
+```
+
 Totals for the example: grid 2 × 2 blocks · block 4 × 4 threads · thread space 8 × 8 · 64 threads total · matrix 49 elements (7 × 7) · 15 out-of-bounds (OOB) threads. Each thread computes one global (row, col) coordinate; gray edge threads fail the bounds check and skip the memory access.
 
 ### Matrix Transpose: Baseline Kernel
@@ -201,6 +220,13 @@ if (out_col < height && out_row < width)
 Threads cooperatively load the input tile row-wise into LDS, then synchronize before reading it back. Then threads read the same LDS tile with swapped indices and write the transposed tile row-wise to global memory.
 
 The slide traces the data flow left to right: **Global A** (4×4 tile highlighted) → row-wise loads → **LDS tile, written by rows** (`tile[threadIdx.y][threadIdx.x]`) → `__syncthreads()` barrier → **same LDS tile, read by columns** (`tile[threadIdx.x][threadIdx.y]`, swapped indices) → row-wise writes → **Global Aᵀ** (transposed tile).
+
+```mermaid
+flowchart LR
+    GA["Global A<br/>(4×4 tile highlighted)"] -->|"row-wise loads"| LDS1["LDS tile, written by rows<br/>tile[threadIdx.y][threadIdx.x]"]
+    LDS1 -->|"__syncthreads() barrier"| LDS2["Same LDS tile, read by columns<br/>tile[threadIdx.x][threadIdx.y]<br/>(swapped indices)"]
+    LDS2 -->|"row-wise writes"| GT["Global Aᵀ<br/>(transposed tile)"]
+```
 
 ### Matrix Transpose: Optimized Kernel
 
@@ -334,6 +360,12 @@ FP16/BF16 operands can increase GEMM throughput; FP32 accumulation reduces summa
 *(Each format also includes one sign bit. FP16 provides more precision; BF16 preserves FP32's exponent range.)*
 
 **Common mixed-precision GEMM path:** inputs A and B in FP16/BF16 → multiply-accumulate with FP32 accumulator → store output in FP16/BF16 or FP32. Input, accumulation, and output precision are separate choices; exact behavior depends on API, library, hardware, and settings.
+
+```mermaid
+flowchart LR
+    A["Inputs A, B<br/>FP16 / BF16"] --> MAC["Multiply-accumulate<br/>FP32 accumulator"]
+    MAC --> O["Output<br/>FP16 / BF16 or FP32"]
+```
 
 **The experiment:** run the same M=N=K=2048 GEMM in FP32, FP16, and BF16. Compare runtime, TFLOP/s, and error relative to the FP32 result.
 

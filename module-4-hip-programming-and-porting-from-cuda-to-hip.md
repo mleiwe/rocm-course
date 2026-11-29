@@ -11,7 +11,75 @@
 | **HIP Programming** | Introduction to HIP programming. Vector addition example; error checking; timing HIP operations. |
 | **Porting from CUDA to HIP** | Translating CUDA source to HIP. Automatic translation tools; vector addition porting example. |
 
+## The Host-Device Model at a Glance
+
+The CPU and GPU are two independent processors, each with its own memory. The CPU **orchestrates** — it allocates memory, issues copies, and launches kernels — while the GPU **computes**. Data moves directly between host DRAM and GPU HBM over the bus (PCIe, or Infinity Fabric on Instinct systems); the CPU issues the copy but does not process the data in between.
+
+```mermaid
+flowchart LR
+    subgraph HOST["HOST · CPU — orchestrator"]
+        direction TB
+        C["CPU cores"]
+        HM["Host Memory · DRAM"]
+    end
+    subgraph DEV["DEVICE · GPU (Instinct) — compute"]
+        direction TB
+        CU["Compute Units"]
+        DM["Device Memory · HBM"]
+    end
+    HM -- "1. hipMemcpy — data in (DMA over PCIe / xGMI)" --> DM
+    DM -- "2. results back" --> HM
+    C -.->|"3. launch kernel — returns immediately (async)"| CU
+    C -.->|"4. hipDeviceSynchronize() / hipEventSynchronize() — wait for GPU"| CU
+```
+
+Three things to internalize from this diagram:
+
+- **Data path** — host DRAM → GPU HBM directly (memory-to-memory DMA). The CPU's role is orchestration: allocate, copy in, launch kernel, copy out. The math happens entirely on the GPU.
+- **Async by default** — the kernel launch returns immediately, so the CPU and GPU run concurrently: the CPU can queue more work while the GPU executes what's already queued.
+- **Sync only where you ask** — blocking `hipMemcpy`, `hipDeviceSynchronize()`, `hipGetLastError()`, and HIP events are the four mechanisms for coordinating the two processors (covered in detail in the sections below).
+
 ## 1. HIP Programming Concepts
+### What is HIP?
+HIP stands for Heterogeneous-compute Interface for Portability.
+
+It is AMD's CUDA-like C++ runtime API and GPU kernel language — the complete programming model for GPU computing, not just one feature. HIP provides:
+
+| HIP provides | Examples |
+|---|---|
+| **Kernel language** | `__global__`, `<<<grid, block>>>`, `threadIdx`, `blockIdx` |
+| **Memory management** | `hipMalloc`, `hipFree` |
+| **Data transfer** | `hipMemcpy` (host ↔ device) |
+| **Execution control** | `hipDeviceSynchronize`, streams |
+| **Timing** | HIP events (`hipEventRecord`, `hipEventElapsedTime`) |
+| **Error handling** | `hipGetLastError`, `hipGetErrorString` |
+
+HIP lets one source file run on:
+
+AMD GPUs through hipcc → amdclang++ → AMD native ISA
+NVIDIA GPUs through hipcc → nvcc → NVIDIA PTX
+
+**Where HIP sits in the stack:** below the ROCm libraries, above the driver. PyTorch does not talk to HIP directly for standard ops — it goes through rocBLAS/MIOpen, which call HIP underneath. Raw HIP code (like the lab's vector add) sits at the HIP layer directly. HIP does not span "ROCm/CUDA" — it abstracts over the vendor backend: the same HIP source compiles against the ROCm stack on AMD or the CUDA stack on NVIDIA.
+
+**HIP vs PyTorch — opposite ends of the stack.** They share one trait — both abstract over the vendor backend — but they operate at completely different levels:
+
+| | **HIP** | **PyTorch** |
+|---|---|---|
+| **What it is** | Low-level C++ runtime API + kernel language | High-level Python ML framework |
+| **Level** | Runtime layer — below the ROCm libraries, above the driver | Application layer — above the ROCm libraries |
+| **You write** | Kernels, memory allocation, explicit transfers, sync | Models, training loops, tensors |
+| **Granularity** | One thread, one memory copy at a time | Whole neural networks in a few lines |
+| **Abstraction** | "How" — you manage the GPU directly | "What" — the framework orchestrates the GPU for you |
+
+The lab's vector-add program shows the difference concretely: in HIP it takes ~40 lines to add two vectors (allocate, copy, launch, sync, verify). In PyTorch the same operation is one line — `c = a + b` — because PyTorch handles the memory management, kernel launch, and synchronization internally, calling down through the libraries into HIP. Use HIP *instead of* PyTorch when you need direct GPU control; PyTorch uses HIP *for you* when you don't.
+
+```mermaid
+flowchart TD
+    P["PyTorch / JAX / your code"] --> L["ROCm libraries<br/>rocBLAS · MIOpen · hipBLASLt · RCCL"]
+    L --> H["HIP runtime<br/>C++ runtime API + kernel language"]
+    H --> D["HSA runtime + amdgpu driver"]
+    D --> W["AMD GPU hardware"]
+```
 
 ### Reminder: HIP — Heterogeneous-compute Interface for Portability
 
@@ -34,6 +102,22 @@ Two separate processors, each with their own physical memories. Data must be pas
 
 The slide shows the two sides and the transfer arrows between them: **HOST · CPU** (CPU cores + Host Memory · DRAM) and **DEVICE · GPU (Instinct)** (Compute Units + Device Memory · HBM), with a cyan arrow pointing right (host → device) and an orange arrow pointing left (device → host) carrying the "Data" payload.
 
+```mermaid
+flowchart LR
+    subgraph HOST["HOST · CPU"]
+        direction TB
+        C["CPU cores"]
+        HM["Host Memory · DRAM"]
+    end
+    subgraph DEV["DEVICE · GPU (Instinct)"]
+        direction TB
+        CU["Compute Units"]
+        DM["Device Memory · HBM"]
+    end
+    HM -- "Data (host → device)" --> DM
+    DM -- "Data (device → host)" --> HM
+```
+
 - **Separate address spaces** — host and device memory are separate. Keep host (`h_X`) and device (`d_X`) copies, and transfer data between them.
 - **Explicit data transfer** — data does not move automatically. `hipMemcpy` explicitly transfers data between host and device memory when needed.
 - **Perfectly parallel** — each `C[i] = A[i] + B[i]` is independent. With N=2²⁰, about one million elements can run across about one million GPU threads.
@@ -44,9 +128,45 @@ The slide shows the two sides and the transfer arrows between them: **HOST · CP
 
 Three vectors, one addition per element — and one GPU thread per element. The slide shows rows A (inputs 1, 2, 3, …), B (10, 20, 30, …), and C (11, 22, 33, …) with column indices 0–7 … N−1; a dashed box highlights one column — one GPU thread handles column *i*.
 
+```mermaid
+flowchart LR
+    A["A[i]<br/>inputs 1, 2, 3, …"] --> T["GPU thread i<br/>C[i] = A[i] + B[i]"]
+    B["B[i]<br/>inputs 10, 20, 30, …"] --> T
+    T --> C["C[i]<br/>results 11, 22, 33, …"]
+```
+
 - **One thread, one element** — thread *i* reads `A[i]` and `B[i]` and writes `C[i]`. Its index is `i = blockDim.x·blockIdx.x + threadIdx.x`.
 - **No loop** — the CPU loop over N elements becomes a kernel launch with one GPU thread per element; the GPU schedules and executes the threads in parallel.
 - **Fully independent** — all N additions are independent, so the GPU can schedule them across many threads.
+
+### Loop Paths (CPU vs HIP GPU)
+
+```mermaid
+flowchart TD
+    A[Start] --> B[Host loop 1:<br/>initialize h_A and h_B]
+    B --> C{Execution path}
+
+    C -- CPU path --> D["CPU loop:<br/>i = 0, 1, ..., N - 1"]
+    D --> E["C[i] = A[i] + B[i]"]
+    E --> F{More elements?}
+    F -- yes --> D
+    F -- no --> K[Host loop 2:<br/>verify h_C]
+
+    C -- HIP GPU path --> G[hipMemcpy H2D:<br/>h_A/h_B -> d_A/d_B]
+    G --> H[Launch vec_add kernel]
+    H --> I["Each GPU thread:<br/>i = blockIdx.x * blockDim.x + threadIdx.x"]
+    I --> J{Is i less than N?}
+    J -- yes --> L["C[i] = A[i] + B[i]"]
+    J -- no --> M[Thread finishes]
+    L --> M
+    M --> N[Kernel completes]
+    N --> O[hipMemcpy D2H:<br/>d_C -> h_C]
+    O --> K
+
+    K --> P[Cleanup and exit]
+```
+
+The CPU path is the sequential equivalent of the vector-add kernel. The full example below uses the HIP GPU path; it does not create a separate CPU addition loop.
 
 ### Code Outline — the Host-Device Workflow
 
@@ -226,7 +346,16 @@ hipEventDestroy(start); hipEventDestroy(stop);
 
 ### HIPIFY: hipify-perl vs hipify-clang
 
-HIPIFY automates most of the translation from CUDA source to HIP. Choose the tool based on code complexity and setup.
+HIPIFY automates most of the translation from CUDA source to HIP. Both tools share the same purpose — rename CUDA APIs (`cudaMalloc` → `hipMalloc`), rewrite includes (`<cuda_runtime.h>` → `<hip/hip_runtime.h>`), and convert kernel-launch syntax — while the kernel *body* itself usually stays unchanged. The difference is *how* each tool understands your code, and that determines which one to pick.
+
+**Why port at all?** The direction is CUDA → HIP, not the reverse. Most existing GPU code in the world was written for NVIDIA GPUs in CUDA; the goal is to run it on AMD Instinct hardware via ROCm. HIP is the bridge: a CUDA-like API that is not tied to one vendor, so once code is in HIP it compiles for either platform. Rewriting by hand would be slow and error-prone — HIPIFY automates the translation.
+
+```mermaid
+flowchart LR
+    CU["Existing CUDA app<br/>(written for NVIDIA)"] -->|"hipify"| H["HIP source"]
+    H -->|"hipcc + ROCm"| AMD["Runs on AMD Instinct"]
+    H -->|"hipcc + CUDA"| NV["Runs on NVIDIA"]
+```
 
 | | **hipify-perl** | **hipify-clang** |
 |---|---|---|
@@ -235,11 +364,26 @@ HIPIFY automates most of the translation from CUDA source to HIP. Choose the too
 | Handles | Most CUDA APIs, types, keywords, include directives, and kernel-launch syntax | Supported CUDA APIs and syntax in code that uses templates, namespaces, and other complex constructs |
 | Use when | The code uses common CUDA features that translate cleanly to HIP and minimal setup is preferred | The code uses complex C++ and a CUDA installation is available |
 
+**Intended functions:**
+
+- **hipify-perl** — the quick, text-level translator. It pattern-matches known CUDA identifiers and swaps them for HIP equivalents. Fast, zero-setup, and covers the vast majority of real-world CUDA code. Its blind spot: it does not understand C++ semantics, so heavily templated or macro-heavy code may need manual fixes after translation.
+- **hipify-clang** — the compiler-grade translator. Because it runs the Clang front end, it genuinely parses the code (types, templates, namespaces), so it can translate constructs that regex rules cannot reliably match. The tradeoff: it needs a CUDA installation to parse CUDA headers, and it is slower to set up.
+
+**Rule of thumb:** start with `hipify-perl -examine` to see how much translates cleanly; reach for `hipify-clang` when the code is complex C++ (templates, namespaces) or when perl's output needs too many manual fixes.
+
 After translation: review, build, test, and tune the HIP code.
 
 ### Porting CUDA Vector Addition to HIP
 
 HIPIFY converts the CUDA header and runtime API to HIP; kernel source and launch syntax remain unchanged.
+
+```mermaid
+flowchart LR
+    CU["vec_add.cu<br/>(CUDA source)"] --> HP["hipify-perl<br/>(regex) or hipify-clang<br/>(Clang parse)"]
+    HP --> H["vec_add.hip<br/>(HIP source)"]
+    H --> CC["hipcc"]
+    CC --> BIN["vec_add<br/>(native binary)"]
+```
 
 ```cpp
 // CUDA — vec_add.cu
@@ -296,6 +440,8 @@ $ hipify-perl -examine vec_add.cu           # Report translation statistics with
 $ hipify-perl vec_add.cu -o vec_add.hip     # Translate the CUDA source to HIP
 $ hipcc -o vec_add vec_add.hip && ./vec_add # Build and run the HIP program
 ```
+
+*(The workflow uses hipify-perl; for complex C++, substitute hipify-clang — it accepts the same CUDA input and produces the same HIP output.)*
 
 ## Summary
 

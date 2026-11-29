@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" viewBox="0 0 900 560" role="img" aria-labelledby="title desc">
+  <title id="title">MI300X FP32 roofline model</title>
+  <desc id="desc">A cyan memory-bandwidth diagonal meets an orange compute-throughput ceiling at the ridge point. SAXPY is memory-bound and GEMM is compute-bound.</desc>
+  <rect width="900" height="560" fill="#0d0d1f"/>
+
+  <text x="450" y="42" fill="#f5f5f5" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="700" text-anchor="middle">Roofline model — MI300X FP32 example</text>
+
+  <line x1="120" y1="470" x2="830" y2="470" stroke="#a5abb9" stroke-width="2"/>
+  <line x1="120" y1="470" x2="120" y2="90" stroke="#a5abb9" stroke-width="2"/>
+
+  <g fill="#a5abb9" font-family="Arial, Helvetica, sans-serif" font-size="16">
+    <text x="475" y="525" text-anchor="middle">Arithmetic Intensity — FLOP/byte</text>
+    <text x="52" y="280" text-anchor="middle" transform="rotate(-90 52 280)">Performance — TFLOP/s</text>
+  </g>
+
+  <g stroke="#70798d" stroke-width="1" stroke-dasharray="3 5" opacity="0.45">
+    <line x1="120" y1="410" x2="830" y2="410"/>
+    <line x1="120" y1="350" x2="830" y2="350"/>
+    <line x1="120" y1="290" x2="830" y2="290"/>
+    <line x1="120" y1="230" x2="830" y2="230"/>
+    <line x1="120" y1="170" x2="830" y2="170"/>
+  </g>
+
+  <path d="M120 470 L515 128" fill="none" stroke="#00aef0" stroke-width="8"/>
+  <circle cx="515" cy="128" r="10" fill="#b5a5d4" stroke="#ffffff" stroke-width="2"/>
+  <text x="515" y="108" fill="#d8d9e0" font-family="Arial, Helvetica, sans-serif" font-size="16" text-anchor="middle">ridge point</text>
+
+  <line x1="515" y1="128" x2="830" y2="128" stroke="#ff5a36" stroke-width="8"/>
+  <circle cx="690" cy="128" r="9" fill="#ffb13b" stroke="#ffffff" stroke-width="2"/>
+  <text x="690" y="164" fill="#ffb13b" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" text-anchor="middle">High-intensity GEMM</text>
+  <text x="772" y="108" fill="#ff7048" font-family="Arial, Helvetica, sans-serif" font-size="16" text-anchor="end">compute-throughput ceiling</text>
+  <text x="817" y="150" fill="#ff7048" font-family="Arial, Helvetica, sans-serif" font-size="16" text-anchor="end">163.4 TFLOP/s FP32</text>
+
+  <line x1="515" y1="128" x2="515" y2="470" stroke="#d9dce5" stroke-width="3" stroke-dasharray="10 8"/>
+
+  <circle cx="205" cy="397" r="10" fill="#00aef0" stroke="#ffffff" stroke-width="2"/>
+  <text x="205" y="382" fill="#00d0ff" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" text-anchor="middle">SAXPY at I = 0.17</text>
+  <text x="318" y="445" fill="#00d0ff" font-family="Arial, Helvetica, sans-serif" font-size="16" font-style="italic" text-anchor="middle" transform="rotate(-40 318 445)">memory bandwidth ceiling</text>
+
+  <path d="M270 470 l100 0 l-18 12 l18 -12 l-18 -12 z" fill="#00aef0"/>
+  <path d="M570 470 l100 0 l-18 12 l18 -12 l-18 -12 z" fill="#ff7048"/>
+  <text x="320" y="450" fill="#00d0ff" font-family="Arial, Helvetica, sans-serif" font-size="17" font-style="italic" font-weight="700" text-anchor="middle">memory-bound</text>
+  <text x="620" y="450" fill="#ff7048" font-family="Arial, Helvetica, sans-serif" font-size="17" font-style="italic" font-weight="700" text-anchor="middle">compute-bound</text>
+
+  <g fill="#d8d9e0" font-family="Arial, Helvetica, sans-serif" font-size="14">
+    <text x="120" y="493" text-anchor="middle">0.01</text>
+    <text x="205" y="493" text-anchor="middle">0.1</text>
+    <text x="365" y="493" text-anchor="middle">1</text>
+    <text x="515" y="493" text-anchor="middle">10</text>
+    <text x="830" y="493" text-anchor="middle">100</text>
+  </g>
+</svg>

@@ -20,6 +20,15 @@
 
 The slide presents a definition callout and a three-row vertical timeline, then two callout cards:
 
+```mermaid
+flowchart TD
+    G["~2004 — Born from graphics<br/>each pixel's color computed independently → a naturally parallel workload"]
+    G --> GPGPU["~2012 — GPGPU<br/>researchers adapt the parallel engine for general compute<br/>deep learning exploits GPUs for 10–100× faster training"]
+    GPGPU --> T["Today<br/>essentially all AI training and most HPC runs on GPUs"]
+```
+
+*(Timeline reads top-to-bottom chronologically; the bottom banner states the course focus: data-center GPUs, AMD Instinct.)*
+
 - **Born from graphics** (~2004): each pixel's color computed independently → a naturally parallel workload.
 - **GPGPU** (~2012): researchers adapt the parallel engine for general compute; deep learning exploits GPUs for 10–100× faster training.
 - **Today**: essentially all AI training and most HPC runs on GPUs.
@@ -27,8 +36,6 @@ The slide presents a definition callout and a three-row vertical timeline, then 
 > **Key insight:** GPUs aren't fast just because of parallelism. They **hide memory latency** by keeping thousands of threads in flight simultaneously.
 >
 > **The result:** 10–100× more compute per dollar and per watt than CPUs for data-parallel workloads — the economic driver behind every cloud GPU instance.
-
-*(Timeline reads top-to-bottom chronologically; the bottom banner states the course focus: data-center GPUs, AMD Instinct.)*
 
 ### CPU vs GPU — The Fundamental Tradeoff
 
@@ -58,6 +65,12 @@ Both workloads expose massive parallel numerical work:
 
 AMD's **open software stack for GPU computing**. The slide frames it as an equation: **AMD ROCm Software Stack** (runtime, compilers, libraries, tools) **+ AMD GPU** (Instinct / Radeon) **= Accelerated Compute** (AI, HPC, GPU applications).
 
+```mermaid
+flowchart LR
+    R["AMD ROCm Software Stack<br/>runtime · compilers · libraries · tools"] --> A["Accelerated Compute<br/>AI · HPC · GPU applications"]
+    G["AMD GPU<br/>Instinct / Radeon"] --> A
+```
+
 Three differentiators, one per column:
 
 - **Open software stack** — core ROCm components are published openly; inspect, build, debug, and contribute.
@@ -78,6 +91,15 @@ A layered stack from applications to AMD GPUs — six horizontal bands, top = ap
 | **Hardware** | AMD Instinct \| AMD Radeon |
 
 *(Source: AMD ROCm 7.2.4 documentation.)*
+
+```mermaid
+flowchart TD
+    A["AI & HPC applications"] --> B["AI ecosystem<br/>Hugging Face · PyTorch · JAX · TensorFlow · ONNX · Triton · DeepSpeed · vLLM / SGLang"]
+    B --> C["AMD ROCm (focal layer)<br/>Libraries (Math, ML, CV) · Libraries (Comms, Primitives) · Tools · Compilers · Runtimes"]
+    C --> D["System<br/>AMD GPU Driver"]
+    D --> E["Supported OS<br/>Ubuntu · Debian · RHEL · Oracle Linux · Rocky Linux · SLES · Windows (limited support)"]
+    E --> F["Hardware<br/>AMD Instinct · AMD Radeon"]
+```
 
 ### Releases & Compatibility
 
@@ -101,6 +123,13 @@ Which AMD GPUs map to which architecture and LLVM target:
 **HIP = Heterogeneous-compute Interface for Portability.** Maintain a single source code base that can be compiled for AMD or NVIDIA GPUs.
 
 The compile-flow diagram: `my_kernel.hip` (your HIP source code) → **hipcc** → branches to two targets — **AMD GPU** (compiles via amdclang++ → AMD ISA) and **NVIDIA GPU** (compiles via nvcc → NVIDIA PTX). One hipcc invocation dispatches to a vendor-specific backend compile.
+
+```mermaid
+flowchart LR
+    S["my_kernel.hip<br/>(your HIP source code)"] --> H["hipcc"]
+    H -->|"AMD GPU"| A["amdclang++ → AMD ISA"]
+    H -->|"NVIDIA GPU"| N["nvcc → NVIDIA PTX"]
+```
 
 - **Same source** — the same `.hip` file compiles on either platform: no `#ifdefs`, no per-vendor branches.
 - **CUDA-like syntax** — `__global__`, `<<<grid,block>>>`, `threadIdx`, `blockIdx` — all the familiar CUDA primitives.
