@@ -1,0 +1,2213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROCm Learning Workbench — Certification Level 1</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23131316'/%3E%3Cpath d='M9 23V9h8.5a4.5 4.5 0 0 1 0 9H13l6 5' stroke='%23e8590c' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<!--ROCM_TUTOR_CONFIG-->
+<style>
+:root{
+  --bg: oklch(0.155 0.012 260);
+  --panel: oklch(0.185 0.013 260);
+  --panel2: oklch(0.215 0.014 260);
+  --ink: oklch(0.93 0.006 260);
+  --muted: oklch(0.66 0.012 260);
+  --faint: oklch(0.50 0.012 260);
+  --line: oklch(0.29 0.016 260);
+  --line2: oklch(0.24 0.014 260);
+  --ember: oklch(0.71 0.16 45);
+  --ember-ink: oklch(0.62 0.17 42);
+  --cyan: oklch(0.79 0.10 210);
+  --good: oklch(0.74 0.14 150);
+  --warn: oklch(0.78 0.14 85);
+  --bad: oklch(0.66 0.18 25);
+  --sans: "IBM Plex Sans", -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --r: 10px;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font:15px/1.6 var(--sans);
+  display:flex; flex-direction:column;
+}
+::selection{background:oklch(0.71 0.16 45 / .30)}
+
+/* ---------- header ---------- */
+header{
+  display:flex; align-items:center; gap:14px;
+  padding:10px 18px; border-bottom:1px solid var(--line2);
+  background:oklch(0.17 0.012 260);
+  flex:none;
+}
+.mark{
+  width:30px; height:30px; border-radius:8px; flex:none;
+  background:linear-gradient(135deg, oklch(0.45 0.12 40), oklch(0.30 0.06 40));
+  display:grid; place-items:center;
+  font:600 15px var(--mono); color:oklch(0.95 0.03 60);
+}
+.titles{min-width:0}
+.titles b{font-size:15px; font-weight:600; letter-spacing:.1px; display:block; line-height:1.25}
+.titles span{font-size:11.5px; color:var(--muted); font-family:var(--mono)}
+header .spacer{flex:1}
+.pill{
+  display:inline-flex; align-items:center; gap:7px;
+  font:500 11.5px/1 var(--mono); color:var(--muted);
+  border:1px solid var(--line); border-radius:999px;
+  padding:7px 11px; white-space:nowrap;
+}
+.pill .dot{width:7px; height:7px; border-radius:50%; background:var(--faint); flex:none}
+.pill.ok .dot{background:var(--good); box-shadow:0 0 6px oklch(0.74 0.14 150/.8)}
+.pill.ok{color:var(--good)}
+.pill.bad .dot{background:var(--bad)}
+.pill.bad{color:var(--bad)}
+.hbtn{
+  font:500 12px var(--sans); color:var(--muted);
+  background:none; border:1px solid var(--line); border-radius:8px;
+  padding:7px 12px; cursor:pointer; white-space:nowrap;
+}
+.hbtn:hover{color:var(--ink); border-color:oklch(0.40 0.02 260)}
+
+/* ---------- layout ---------- */
+main{
+  flex:1; min-height:0;
+  display:grid;
+  grid-template-columns:238px minmax(0,1fr) var(--chatw, 400px);
+}
+@media (max-width:1180px){ main{grid-template-columns:210px minmax(0,1fr) min(var(--chatw, 350px), 42vw)} }
+@media (max-width:980px){
+  main{grid-template-columns:minmax(0,1fr) min(var(--chatw, 340px), 55vw)}
+  nav{display:none}
+}
+@media (max-width:760px){
+  main{display:flex; flex-direction:column; overflow-y:auto}
+  #deckWrap{border:none}
+  #chatPane{min-height:70vh; border-left:none; border-top:1px solid var(--line2)}
+}
+
+/* ---------- mermaid diagrams ---------- */
+.mermaid{
+  background:oklch(0.13 0.012 260); border:1px solid var(--line2);
+  border-radius:var(--r); padding:14px 16px; margin:14px 0;
+  display:flex; justify-content:center; overflow-x:auto;
+}
+.mermaid svg{max-width:100%; height:auto}
+.mermaid.mmd-fallback{
+  display:block; white-space:pre; text-align:left; overflow-x:auto;
+  font:400 12px/1.55 var(--mono); color:oklch(0.84 0.02 210);
+}
+.mermaid.mmd-fallback::before{
+  content:"mermaid (offline — showing source)";
+  display:block; font:600 9.5px var(--mono); letter-spacing:.12em;
+  text-transform:uppercase; color:var(--faint); margin-bottom:8px;
+}
+.mermaid svg .nodeLabel{font-weight:500}
+.mermaid svg .edgeLabel{font-size:12px; font-weight:500}
+.mermaid svg .flowchart-link{stroke-width:1.7px}
+.mermaid svg .cluster-label{font-weight:600}
+.msg .body .mermaid{margin:8px 0; padding:10px 12px}
+
+/* ---------- tutor panel resizer ---------- */
+#chatPane{position:relative}
+.resizer{
+  position:absolute; left:-4px; top:0; bottom:0; width:9px; z-index:6;
+  cursor:col-resize; touch-action:none;
+}
+.resizer::after{
+  content:""; position:absolute; left:4px; top:0; bottom:0; width:1px;
+  background:transparent;
+}
+.resizer:hover::after, .resizer.drag::after{background:var(--ember)}
+@media (max-width:980px){ .resizer{display:none} }
+
+/* ---------- nav ---------- */
+nav{
+  border-right:1px solid var(--line2);
+  padding:16px 10px; overflow-y:auto;
+  display:flex; flex-direction:column; gap:2px;
+  background:oklch(0.17 0.011 260);
+}
+nav .label{
+  font:600 10.5px var(--mono); letter-spacing:.14em; text-transform:uppercase;
+  color:var(--faint); padding:0 10px 10px;
+}
+.mitem{
+  display:flex; align-items:center; gap:9px; width:100%;
+  background:none; border:none; text-align:left; cursor:pointer;
+  padding:9px 10px; border-radius:8px; color:var(--muted);
+  font:500 13px/1.35 var(--sans);
+}
+.mitem:hover{background:var(--panel2); color:var(--ink)}
+.mitem.cur{background:var(--panel2); color:var(--ink)}
+.mitem .n{
+  font:600 10.5px var(--mono); color:var(--faint);
+  border:1px solid var(--line); border-radius:5px; padding:2px 5px; flex:none;
+}
+.mitem.cur .n{color:var(--ember); border-color:oklch(0.71 0.16 45/.45)}
+.mitem .t{min-width:0; flex:1}
+nav .pwrap{margin-top:auto; padding:14px 10px 4px; border-top:1px solid var(--line2)}
+nav .pbar{height:4px; border-radius:2px; background:var(--panel2); overflow:hidden; margin:8px 0 6px}
+nav .pbar i{display:block; height:100%; background:var(--ember); border-radius:2px; transition:width .3s}
+nav .ptxt{font:500 11px var(--mono); color:var(--muted); line-height:1.7}
+nav .reset{
+  margin-top:8px; background:none; border:none; cursor:pointer;
+  font:500 10.5px var(--mono); color:var(--faint); padding:0; text-align:left; display:block;
+}
+nav .reset:hover{color:var(--bad)}
+
+/* ---------- deck ---------- */
+#deckWrap{
+  display:flex; flex-direction:column; min-width:0; min-height:0;
+}
+.deckhead{
+  flex:none; display:flex; align-items:center; gap:12px;
+  padding:10px 22px; border-bottom:1px solid var(--line2);
+  background:oklch(0.17 0.011 260);
+}
+.deckhead .mk{min-width:0}
+.deckhead .mk b{font-size:13.5px; font-weight:600; display:block; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.deckhead .mk span{font:500 10.5px var(--mono); color:var(--faint)}
+.deckhead .spacer{flex:1}
+.dots{display:flex; gap:5px; align-items:center}
+.dots button{
+  width:8px; height:8px; border-radius:50%; border:none; cursor:pointer;
+  background:var(--line); padding:0;
+}
+.dots button.cur{background:var(--ember)}
+.dots button:hover{background:var(--muted)}
+.dots button.seen{background:oklch(0.45 0.06 45)}
+.navbtns{display:flex; gap:6px}
+.navbtns button{
+  font:500 12px var(--mono); cursor:pointer; color:var(--muted);
+  background:none; border:1px solid var(--line); border-radius:8px;
+  padding:6px 11px;
+}
+.navbtns button:hover{color:var(--ink); border-color:oklch(0.42 0.02 260)}
+.navbtns button:disabled{opacity:.35; cursor:default}
+#deck{
+  flex:1; overflow-y:auto; scroll-snap-type:y proximity;
+  padding:22px 26px 90px;
+  scroll-behavior:smooth;
+}
+.slide{
+  scroll-snap-align:start;
+  background:var(--panel); border:1px solid var(--line2); border-radius:16px;
+  padding:26px 32px 30px; margin:0 0 22px; max-width:860px;
+}
+.slide.tutor-added{border-color:oklch(0.79 0.10 210/.4)}
+.shead{display:flex; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap}
+.shead .idx{font:600 11px var(--mono); color:var(--faint)}
+.shead h2{font-size:20px; font-weight:600; margin:0; flex:1; letter-spacing:-.2px; min-width:200px}
+.lvl{
+  font:600 9.5px var(--mono); letter-spacing:.12em; text-transform:uppercase;
+  border-radius:999px; padding:4px 9px; flex:none;
+}
+.lvl.Basic{color:var(--good); border:1px solid oklch(0.74 0.14 150/.4)}
+.lvl.Core{color:var(--ember); border:1px solid oklch(0.71 0.16 45/.45)}
+.lvl.Deep{color:var(--cyan); border:1px solid oklch(0.79 0.10 210/.45)}
+.slide h3{font-size:15px; font-weight:600; color:var(--ink); margin:20px 0 8px}
+.slide p{margin:10px 0; color:oklch(0.85 0.008 260); max-width:72ch}
+.slide ul,.slide ol{margin:10px 0; padding-left:22px; color:oklch(0.85 0.008 260)}
+.slide li{margin:5px 0}
+.slide li::marker{color:var(--ember)}
+.slide b,.slide strong{color:var(--ink); font-weight:600}
+.slide em{color:var(--muted)}
+.slide code{
+  font:500 12.5px var(--mono);
+  background:oklch(0.26 0.015 260); border:1px solid var(--line2);
+  padding:1.5px 5px; border-radius:5px; color:var(--cyan); white-space:nowrap;
+}
+.slide pre{
+  background:oklch(0.13 0.012 260); border:1px solid var(--line2);
+  border-radius:var(--r); padding:14px 16px; overflow-x:auto; margin:14px 0;
+}
+.slide pre code{
+  background:none; border:none; padding:0; color:oklch(0.84 0.02 210); white-space:pre;
+  font:400 12.5px/1.55 var(--mono);
+}
+.slide table{
+  border-collapse:collapse; margin:14px 0; width:100%;
+  font-size:13px;
+}
+.slide th{
+  text-align:left; font:600 10.5px var(--mono); letter-spacing:.1em; text-transform:uppercase;
+  color:var(--faint); border-bottom:1px solid var(--line); padding:7px 12px 7px 0;
+}
+.slide td{
+  border-bottom:1px solid var(--line2); padding:8px 12px 8px 0;
+  color:oklch(0.84 0.008 260); vertical-align:top;
+}
+.slide td:first-child{color:var(--ink); font-weight:500}
+.slide td code{white-space:normal}
+.slide .note{
+  margin:14px 0; padding:12px 16px;
+  background:oklch(0.71 0.16 45/.07); border-radius:var(--r);
+}
+.slide .note .nl{
+  font:600 10px var(--mono); letter-spacing:.14em; text-transform:uppercase;
+  color:var(--ember); display:block; margin-bottom:4px;
+}
+.slide .note p{margin:0}
+.slide blockquote{
+  margin:12px 0; padding:2px 0 2px 14px; border-left:2px solid var(--line);
+  color:var(--muted);
+}
+.appended{border-top:1px dashed var(--line); margin-top:18px; padding-top:6px}
+.appended .al{
+  font:600 9.5px var(--mono); letter-spacing:.12em; text-transform:uppercase;
+  color:var(--cyan); display:block; margin:8px 0 0;
+}
+
+/* ---------- checkpoint ---------- */
+.cp{
+  scroll-snap-align:start;
+  background:oklch(0.71 0.16 45/.045);
+  border:1px dashed oklch(0.71 0.16 45/.45);
+  border-radius:16px; padding:20px 26px 22px; margin:0 0 22px; max-width:860px;
+}
+.cp .cpl{
+  font:600 10px var(--mono); letter-spacing:.14em; text-transform:uppercase;
+  color:var(--ember); display:flex; align-items:center; gap:8px; margin-bottom:8px;
+}
+.cp .cpl .st{margin-left:auto; letter-spacing:.04em}
+.cp.done .cpl .st{color:var(--good)}
+.cp.done{border-style:solid; border-color:oklch(0.74 0.14 150/.35); background:oklch(0.74 0.14 150/.05)}
+.cp .q{font-size:15.5px; font-weight:600; margin:0 0 14px; color:var(--ink)}
+.cp .opts{display:flex; flex-direction:column; gap:8px}
+.cp .opt{
+  text-align:left; cursor:pointer; border-radius:10px;
+  background:var(--panel); border:1px solid var(--line2);
+  padding:10px 14px; color:oklch(0.85 0.008 260); font:400 13.5px/1.45 var(--sans);
+  display:flex; gap:10px; align-items:baseline;
+}
+.cp .opt .k{font:600 11px var(--mono); color:var(--faint); flex:none}
+.cp .opt:hover:not(:disabled){border-color:var(--ember); color:var(--ink)}
+.cp .opt:disabled{cursor:default; opacity:.75}
+.cp .opt.correct{border-color:oklch(0.74 0.14 150/.65); color:var(--good); opacity:1}
+.cp .opt.wrong{border-color:oklch(0.66 0.18 25/.65); color:var(--bad); opacity:1}
+.cp .why{
+  display:none; margin-top:12px; padding:11px 14px; border-radius:10px;
+  background:var(--panel); border:1px solid var(--line2);
+  font-size:13px; color:var(--muted); line-height:1.55;
+}
+.cp .why b{color:var(--ink)}
+.cp.answered .why{display:block}
+.cp .redo{
+  display:none; margin-top:10px; background:none; cursor:pointer;
+  border:1px solid var(--line); border-radius:7px; color:var(--muted);
+  font:500 11px var(--sans); padding:5px 10px;
+}
+.cp .redo:hover{color:var(--ink)}
+.cp.answered .redo{display:inline-block}
+
+/* ---------- chat ---------- */
+#chatPane{
+  border-left:1px solid var(--line2);
+  display:flex; flex-direction:column; min-height:0;
+  background:oklch(0.17 0.011 260);
+}
+.chead{
+  display:flex; align-items:center; gap:10px;
+  padding:12px 14px; border-bottom:1px solid var(--line2); flex:none;
+}
+.chead .tt b{font-size:13.5px; font-weight:600; display:block; line-height:1.2}
+.chead .tt span{font:400 10.5px var(--mono); color:var(--faint); display:block; max-width:230px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.ctxtoggle{
+  margin-left:auto; font:500 10.5px var(--mono); cursor:pointer;
+  border:1px solid var(--line); border-radius:999px; padding:5px 10px;
+  background:none; color:var(--muted); white-space:nowrap;
+}
+.ctxtoggle.on{color:var(--cyan); border-color:oklch(0.79 0.10 210/.45)}
+.cbtn{
+  background:none; border:none; cursor:pointer; color:var(--faint);
+  font:500 11px var(--mono); padding:5px 6px; border-radius:6px;
+}
+.cbtn:hover{color:var(--bad); background:var(--panel2)}
+
+#msgs{flex:1; overflow-y:auto; padding:16px 14px 8px; min-height:0}
+.msg{margin:0 0 14px; max-width:100%}
+.msg .who{
+  font:600 10px var(--mono); letter-spacing:.12em; text-transform:uppercase;
+  color:var(--faint); margin-bottom:5px;
+}
+.msg.user .who{color:var(--cyan)}
+.msg .body{
+  background:var(--panel); border:1px solid var(--line2);
+  border-radius:12px; padding:10px 13px;
+  font-size:13.5px; line-height:1.55; overflow-wrap:break-word;
+}
+.msg.user .body{background:oklch(0.26 0.02 250); border-color:oklch(0.33 0.025 250)}
+.msg .body p{margin:7px 0}
+.msg .body p:first-child{margin-top:0}
+.msg .body p:last-child{margin-bottom:0}
+.msg .body h3,.msg .body h4{margin:10px 0 5px; font-size:13.5px}
+.msg .body ul,.msg .body ol{margin:7px 0; padding-left:20px}
+.msg .body li{margin:3px 0}
+.msg .body code.ic{
+  font:500 12px var(--mono); background:oklch(0.26 0.015 260);
+  padding:1px 4px; border-radius:4px; color:var(--cyan);
+}
+.msg .body pre{
+  background:oklch(0.13 0.012 260); border:1px solid var(--line2);
+  border-radius:8px; padding:10px 12px; overflow-x:auto; margin:8px 0;
+}
+.msg .body pre code{font:400 12px/1.5 var(--mono); color:oklch(0.84 0.02 210)}
+.msg .body blockquote{margin:7px 0; padding-left:11px; border-left:2px solid var(--line); color:var(--muted)}
+.msg .body strong{color:var(--ink)}
+.msg .body a{color:var(--cyan)}
+details.think{
+  margin:0 0 6px; border:1px dashed var(--line); border-radius:9px;
+  font-size:12px; color:var(--muted);
+}
+details.think summary{
+  cursor:pointer; padding:6px 10px; font:500 10.5px var(--mono);
+  letter-spacing:.08em; text-transform:uppercase; color:var(--faint);
+  list-style:none; user-select:none;
+}
+details.think summary::before{content:"▸ "}
+details.think[open] summary::before{content:"▾ "}
+details.think .tbody{padding:2px 12px 9px; white-space:pre-wrap; opacity:.75; max-height:180px; overflow-y:auto}
+.msg.error .body{border-color:oklch(0.66 0.18 25/.55); background:oklch(0.66 0.18 25/.08)}
+.retry{
+  margin-top:8px; font:500 11.5px var(--sans); cursor:pointer;
+  background:none; border:1px solid var(--line); color:var(--muted);
+  border-radius:7px; padding:5px 10px;
+}
+.retry:hover{color:var(--ink)}
+
+.editcard{
+  margin:-6px 0 14px; border:1px solid oklch(0.79 0.10 210/.4);
+  background:oklch(0.79 0.10 210/.06); border-radius:12px; padding:10px 13px;
+  font-size:12.5px; color:var(--muted);
+}
+.editcard .ec-t{
+  font:600 10px var(--mono); letter-spacing:.12em; text-transform:uppercase;
+  color:var(--cyan); display:block; margin-bottom:5px;
+}
+.editcard ul{margin:4px 0 8px; padding-left:18px}
+.editcard li{margin:2px 0}
+.editcard .ec-a{display:flex; gap:8px}
+.editcard .ec-a button{
+  font:500 11px var(--sans); cursor:pointer; background:none;
+  border:1px solid var(--line); color:var(--muted); border-radius:7px; padding:4px 10px;
+}
+.editcard .ec-a button:hover{color:var(--ink)}
+
+.empty{padding:26px 8px; color:var(--muted); font-size:13.5px}
+.empty .big{font-size:15px; color:var(--ink); font-weight:600; margin-bottom:4px}
+.empty .starters{display:flex; flex-direction:column; gap:8px; margin-top:16px}
+.starter{
+  text-align:left; cursor:pointer;
+  background:var(--panel); border:1px solid var(--line2); border-radius:10px;
+  padding:10px 13px; color:var(--muted); font:400 13px/1.45 var(--sans);
+}
+.starter:hover{border-color:var(--ember); color:var(--ink)}
+.starter b{color:var(--ember); font:600 10px var(--mono); letter-spacing:.1em; text-transform:uppercase; display:block; margin-bottom:2px}
+
+.chips{display:flex; gap:6px; padding:8px 12px 0; flex-wrap:wrap; flex:none}
+.chip{
+  font:500 11px var(--mono); cursor:pointer; color:var(--muted);
+  border:1px solid var(--line); border-radius:999px; padding:6px 11px; background:none;
+}
+.chip:hover{color:var(--ember); border-color:oklch(0.71 0.16 45/.5)}
+
+.cinput{flex:none; display:flex; gap:8px; align-items:flex-end; padding:10px 12px 12px}
+.cinput textarea{
+  flex:1; min-height:40px; max-height:120px;
+  background:var(--panel); color:var(--ink);
+  border:1px solid var(--line); border-radius:10px;
+  font:400 13.5px/1.45 var(--sans); padding:9px 12px;
+  outline:none; resize:none;
+}
+.cinput textarea:focus{border-color:oklch(0.71 0.16 45/.55)}
+.cinput .send{
+  flex:none; width:40px; height:40px; border-radius:10px; cursor:pointer;
+  background:var(--ember-ink); border:none; color:oklch(0.98 0.01 80);
+  font-size:15px; display:grid; place-items:center;
+}
+.cinput .send:hover{background:oklch(0.66 0.18 42)}
+.cinput .send.stop{background:oklch(0.35 0.05 25)}
+.cinput .send:disabled{opacity:.45; cursor:default}
+
+/* ---------- settings ---------- */
+.setwrap{position:fixed; inset:0; display:none; z-index:40}
+.setwrap.open{display:block}
+.setwrap .scrim{position:absolute; inset:0; background:oklch(0 0 0/.45)}
+.setpanel{
+  position:absolute; top:52px; right:16px; width:340px; max-width:calc(100vw - 32px);
+  background:var(--panel2); border:1px solid var(--line); border-radius:14px;
+  padding:16px; box-shadow:0 12px 40px oklch(0 0 0/.5);
+}
+.setpanel h3{margin:0 0 12px; font-size:13.5px; font-weight:600}
+.setpanel label{
+  display:block; font:500 10.5px var(--mono); letter-spacing:.08em; text-transform:uppercase;
+  color:var(--faint); margin:11px 0 4px;
+}
+.setpanel input{
+  width:100%; background:oklch(0.16 0.012 260); color:var(--ink);
+  border:1px solid var(--line); border-radius:8px; padding:8px 10px;
+  font:400 12.5px var(--mono); outline:none;
+}
+.setpanel input:focus{border-color:oklch(0.71 0.16 45/.6)}
+.setrow{display:flex; gap:8px; margin-top:8px}
+.setrow input{flex:1; min-width:0}
+.setpanel .actions{display:flex; gap:8px; margin-top:16px}
+.setpanel .actions button{
+  font:500 12px var(--sans); cursor:pointer; border-radius:8px; padding:8px 13px;
+  border:1px solid var(--line); background:none; color:var(--muted);
+}
+.setpanel .actions .save{background:var(--ember-ink); border-color:var(--ember-ink); color:oklch(0.98 0.01 80)}
+.setpanel .actions button:hover{color:var(--ink)}
+.setpanel .actions .save:hover{color:oklch(0.98 0.01 80)}
+.setpanel .hint{font-size:11px; color:var(--faint); margin-top:10px; line-height:1.5}
+
+::-webkit-scrollbar{width:10px; height:10px}
+::-webkit-scrollbar-thumb{background:oklch(0.30 0.015 260); border-radius:5px; border:2px solid transparent; background-clip:padding-box}
+::-webkit-scrollbar-track{background:transparent}
+@media (prefers-reduced-motion: reduce){
+  *{animation:none !important; transition:none !important; scroll-behavior:auto !important}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="mark">R</div>
+  <div class="titles">
+    <b>ROCm Learning Workbench</b>
+    <span>Certification Level 1 · AMD GPUs &amp; ROCm for AI and HPC</span>
+  </div>
+  <div class="spacer"></div>
+  <div class="pill" id="connPill"><span class="dot"></span><span id="connTxt">checking tutor…</span></div>
+  <button class="hbtn" id="settingsBtn" title="Tutor endpoint settings">⚙ Settings</button>
+</header>
+
+<main>
+  <nav id="nav" aria-label="Course modules"></nav>
+  <section id="deckWrap">
+    <div class="deckhead">
+      <div class="mk"><b id="dkTitle">—</b><span id="dkSub">—</span></div>
+      <div class="spacer"></div>
+      <div class="dots" id="dkDots"></div>
+      <div class="navbtns">
+        <button id="dkPrev" title="Previous slide (←)">←</button>
+        <button id="dkNext" title="Next slide (→)">→</button>
+      </div>
+    </div>
+    <div id="deck" tabindex="-1"></div>
+  </section>
+  <aside id="chatPane">
+    <div class="resizer" id="chatResizer" title="Drag to resize the tutor panel · double-click to reset"></div>
+    <div class="chead">
+      <div class="tt">
+        <b>Tutor</b>
+        <span id="modelName">—</span>
+      </div>
+      <button class="ctxtoggle on" id="ctxToggle" title="Tell the tutor which slide you are viewing — it can also edit the deck">context: on</button>
+      <button class="cbtn" id="clearBtn" title="Clear conversation">clear</button>
+    </div>
+    <div id="msgs"></div>
+    <div class="chips" id="chips"></div>
+    <div class="cinput">
+      <textarea id="input" rows="1" placeholder="Ask the tutor, or ask it to add depth… (Enter to send)"></textarea>
+      <button class="send" id="sendBtn" title="Send">➤</button>
+    </div>
+  </aside>
+</main>
+
+<div class="setwrap" id="setwrap">
+  <div class="scrim" id="scrim"></div>
+  <div class="setpanel">
+    <h3>Tutor connection</h3>
+    <label for="cfgEndpoint">Endpoint (OpenAI-compatible)</label>
+    <input id="cfgEndpoint" spellcheck="false">
+    <label for="cfgModel">Model</label>
+    <input id="cfgModel" spellcheck="false">
+    <div class="setrow">
+      <div style="flex:1">
+        <label for="cfgTemp">Temperature</label>
+        <input id="cfgTemp" type="number" min="0" max="1.5" step="0.1">
+      </div>
+      <div style="flex:1">
+        <label for="cfgMaxtok">Max tokens</label>
+        <input id="cfgMaxtok" type="number" min="256" max="8192" step="128">
+      </div>
+    </div>
+    <label for="cfgKey">API key <span style="text-transform:none;letter-spacing:0">(empty = no auth)</span></label>
+    <input id="cfgKey" type="password" spellcheck="false" autocomplete="off" placeholder="sk-… (optional)">
+    <div class="actions">
+      <button class="save" id="cfgSave">Save</button>
+      <button id="cfgTest">Test</button>
+      <button id="cfgClose">Close</button>
+    </div>
+    <div class="hint" id="cfgHint">
+      Talks directly to an OpenAI-compatible server (local vLLM or hosted). If a key is set, requests send <code style="font-family:var(--mono)">Authorization: Bearer …</code>. Deployments can prefill everything from a .env via serve.py — see .env.example.
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+
+/* ============================================================
+   COURSE DECK — high-granularity slides, Basic → Deep
+   Each slide: {id, level, title, html, cp?}  cp = interactive checkpoint
+   ============================================================ */
+const MODULES = [
+{
+  id:"m0", num:"00", title:"Start Here", slides:"—",
+  tag:"How this workbench works.",
+  slides:[
+    {id:"m0-usage", level:"Basic", title:"How to use this workbench", html:`
+      <p>This workbench teaches <b>ROCm Certification Level 1: An Introduction to AMD GPUs and ROCm for AI and HPC</b>. You scroll through <b>slides</b> (← → keys or the arrows above), and every few slides there is an <b>interactive checkpoint</b> — answer it before moving on.</p>
+      <ul>
+        <li><b>Levels:</b> slides are tagged <span class="lvl Basic">Basic</span> <span class="lvl Core">Core</span> <span class="lvl Deep">Deep</span> — the course ramps from "what is a kernel?" to bank conflicts and roofline math.</li>
+        <li><b>Diagrams:</b> architecture and flow diagrams are live mermaid drawings. The tutor can draw more on request — in chat or straight into a slide.</li>
+        <li><b>The tutor can edit the deck.</b> Ask it to "go deeper" on any slide and it writes new material into the deck (marked in blue). Undo lives on its edit cards.</li>
+        <li>Progress and tutor edits are saved in your browser; reset links live at the bottom of the left nav.</li>
+      </ul>`},
+    {id:"m0-map", level:"Basic", title:"Course map", html:`
+      <table>
+        <tr><th>#</th><th>Module</th><th>PDF slides</th><th>Ramp</th></tr>
+        <tr><td>1</td><td>GPUs, ROCm, and HIP</td><td>7–23</td><td>Basic → Core</td></tr>
+        <tr><td>2</td><td>AMD Instinct Architecture</td><td>24–40</td><td>Core → Deep</td></tr>
+        <tr><td>3</td><td>ROCm Libraries and AI Frameworks</td><td>41–62</td><td>Basic → Deep</td></tr>
+        <tr><td>4</td><td>HIP Programming &amp; Porting from CUDA</td><td>63–100</td><td>Basic → Deep</td></tr>
+        <tr><td>5</td><td>Profiling and Performance Optimizations</td><td>101–125</td><td>Core → Deep</td></tr>
+      </table>
+      <div class="note"><span class="nl">Suggested path</span><p>Go in order the first time. Come back to any module and hit <b>Go deeper</b> in the chat when you want the tutor to expand a slide.</p></div>`}
+  ]
+},
+{
+  id:"m1", num:"01", title:"GPUs, ROCm, and HIP", slides:"7–23",
+  tag:"From 'what is a GPU?' to the ROCm stack and HIP portability.",
+  slides:[
+    {id:"m1-gpu", level:"Basic", title:"What is a GPU?", html:`
+      <p><b>GPU = Graphics Processing Unit</b> — a processor originally built to shade millions of pixels in parallel. This course focuses on <b>data-center GPUs (AMD Instinct)</b>, purpose-built for AI and HPC.</p>
+      <div class="mermaid">flowchart TD
+  G["~2004 — Born from graphics<br/>each pixel computed independently → naturally parallel"]
+  G --> GPGPU["~2012 — GPGPU<br/>researchers adapt the engine for general compute<br/>deep learning: 10–100× faster training"]
+  GPGPU --> T["Today<br/>essentially all AI training and most HPC runs on GPUs"]
+  classDef ember fill:#33261c,stroke:#c07840,color:#f5e8da
+  class T ember</div>
+      <p>Each pixel's color could be computed independently — a naturally parallel workload. Deep learning turned that parallel engine into the accelerator for matrix math.</p>`,
+      cp:{q:"Why are GPUs a natural fit for deep learning?", opts:[
+        "Neural network math (matrices, convolutions, reductions) is massively parallel — exactly what GPUs are built for",
+        "GPUs have much higher clock speeds than CPUs",
+        "GPUs can run more branches per second than CPUs",
+        "Deep learning models only fit in GPU memory"
+      ], a:0, why:"AI workloads are huge stacks of independent numerical operations — matrix multiplies, convolutions, element-wise math. GPUs convert that massive parallelism into performance. (They actually run at lower clock speeds than CPUs and handle branches poorly.)"}},
+    {id:"m1-kernel", level:"Basic", title:"What is a kernel?", html:`
+      <p>A <b>kernel</b> is simply <b>a function that executes on the GPU</b> — written once, launched by your host (CPU) program, and then run by <b>thousands of GPU threads at once</b>, each processing a different piece of data.</p>
+      <ul>
+        <li>You write the kernel <i>once</i>; the GPU creates the threads.</li>
+        <li>Each thread figures out <i>which data element</i> it owns from its ID (Module 4 shows the formula).</li>
+        <li>This model is called <b>SPMD</b> — Single Program, Multiple Data: the same program, many threads, different data.</li>
+      </ul>
+      <div class="note"><span class="nl">Mental model</span><p>The CPU is the <b>manager</b>: it allocates memory, ships data to the GPU, and launches kernels. The GPU is the <b>worker</b>: it runs the same kernel function across an army of threads.</p></div>`,
+      cp:{q:"What is a GPU kernel?", opts:[
+        "A function written to execute on the GPU, launched by the host and run across many threads in parallel",
+        "A special CPU instruction that controls the GPU",
+        "A block of GPU memory that stores the model",
+        "The GPU's firmware driver"
+      ], a:0, why:"A kernel is just a function that runs on the device. When the host launches it, the GPU creates thousands of threads that each execute that same function on their own slice of the data (SPMD)."}},
+    {id:"m1-cpuvsgpu", level:"Basic", title:"CPU vs GPU — two philosophies", html:`
+      <p>Same silicon area, two design goals: the CPU optimizes <b>latency</b> (finish one thread fast), the GPU optimizes <b>throughput</b> (finish enormous batches of work).</p>
+      <table>
+        <tr><th></th><th>CPU — latency optimized</th><th>GPU — throughput optimized</th></tr>
+        <tr><td>Cores</td><td>Few powerful cores (8–128), large caches</td><td>Thousands of simple ALUs, small caches, huge bandwidth</td></tr>
+        <tr><td>Execution</td><td>Branch prediction, out-of-order</td><td>No branch prediction, in-order, SIMT</td></tr>
+        <tr><td>Good at</td><td>Serial, branchy, irregular code</td><td>Data-parallel workloads — one instruction, many threads</td></tr>
+        <tr><td>Example</td><td>EPYC 9754 ~18–25 TFLOPS BF16</td><td>MI300X ~1300 TFLOPS FP16/BF16</td></tr>
+      </table>`},
+    {id:"m1-latency", level:"Core", title:"Why GPUs win: hiding memory latency", html:`
+      <p>GPUs aren't fast just because of parallelism. The real trick is <b>hiding memory latency</b> — and it works because of two facts about the chip:</p>
+      <ul>
+        <li>A <b>SIMD unit</b> executes one instruction for a group of threads at a time. When those threads stall waiting on <b>HBM</b> (the GPU's big, slow off-chip memory — hundreds of cycles per access), the SIMD would sit idle with nothing to do.</li>
+        <li>But the hardware keeps <b>many groups of threads resident</b> on each SIMD. When group A stalls on HBM, the scheduler switches to group B <b>in the very next cycle, at zero cost</b> — no registers saved, no context switched, B is already resident.</li>
+      </ul>
+      <div class="mermaid">flowchart LR
+  subgraph ONE["One group of threads — latency NOT hidden"]
+    direction LR
+    A1["group A runs"] --> A2["group A stalls on HBM<br/>SIMD sits IDLE"] --> A3["group A resumes"]
+  end
+  subgraph TWO["Many groups resident — latency hidden"]
+    direction LR
+    B1["group A runs"] --> B2["A stalls on HBM<br/>switch to group B"] --> B3["B runs · A waits<br/>SIMD never idle"]
+  end
+  classDef idle fill:#3a2424,stroke:#b05a5a,color:#f2dede
+  classDef good fill:#1d3a2a,stroke:#4caf7d,color:#e0f2e8
+  class A2 idle
+  class B3 good</div>
+      <p>Two ways to hide latency, shown above: the left timeline is one group of threads — the SIMD idles during every memory stall. The right is the GPU's answer — keep many groups resident so somebody is always ready to run.</p>
+      <div class="note"><span class="nl">Key insight</span><p>CPUs <b>avoid</b> latency (big caches, clever prediction). GPUs <b>drown</b> it — they keep so much work queued that slow memory never stalls the machine. Result: 10–100× more compute per dollar and per watt on data-parallel work.</p></div>`,
+      cp:{q:"What is the primary architectural reason a GPU achieves high throughput on data-parallel workloads?", opts:[
+        "Thousands of in-flight threads that hide memory latency",
+        "Far larger per-core caches than any CPU offers",
+        "Much higher clock speed per thread than a CPU",
+        "Deep out-of-order execution and branch prediction"
+      ], a:0, why:"GPUs keep an enormous number of threads in flight; when one group stalls on memory, another runs immediately, so latency is hidden by occupancy. GPU caches are small, clocks are lower, and execution is mostly in-order — the opposite of the CPU playbook."}},
+    {id:"m1-simd", level:"Basic", title:"What is a SIMD unit?", html:`
+      <p><b>SIMD = Single Instruction, Multiple Data.</b> A SIMD unit is the GPU's vector engine: it executes <b>one instruction across many data elements at once</b>.</p>
+      <ul>
+        <li>On AMD CDNA GPUs each SIMD unit is <b>16 lanes wide</b> — one lane is one ALU (arithmetic logic unit).</li>
+        <li>One instruction per SIMD per cycle: the same instruction applied to 16 different data elements simultaneously.</li>
+        <li><b>One CU = 4 SIMDs × 16 lanes = 64 ALUs</b> — the compute unit's arithmetic muscle.</li>
+      </ul>
+      <div class="mermaid">flowchart LR
+  I["one instruction<br/>issued to the SIMD"] --> C1["cycle 1<br/>lanes 0–15"] --> C2["cycle 2<br/>lanes 16–31"] --> C3["cycle 3<br/>lanes 32–47"] --> C4["cycle 4<br/>lanes 48–63"]
+  C4 --> D["a 64-thread wavefront<br/>completes over 4 cycles"]
+  classDef cyc fill:#26262e,stroke:#4a4a5a,color:#b8b8c6
+  classDef final fill:#22303c,stroke:#5a8ab0,color:#e8eef5
+  class C1,C2,C3,C4 cyc
+  class D final</div>
+      <p>This is why a <b>wavefront</b> (64 threads in lockstep) takes 4 cycles per instruction on a 16-lane SIMD — the hardware steps the wavefront through the lanes in four groups of 16.</p>`},
+    {id:"m1-hbm", level:"Basic", title:"What is HBM?", html:`
+      <p><b>HBM = High Bandwidth Memory</b> — the GPU's main memory. Instead of chips soldered beside the processor like a PC's DRAM, HBM stacks DRAM dies <b>directly on the GPU package</b>, next to the compute dies, connected by a very wide bus.</p>
+      <ul>
+        <li><b>Where it sits:</b> on the MI300X package, 8 HBM3 stacks sit alongside the XCDs (compute dies), giving <b>192 GB</b> total.</li>
+        <li><b>Speed:</b> ~<b>5.3 TB/s</b> on MI300X — enormous in absolute terms, yet the <b>slowest and largest</b> level of the on-device hierarchy. On-chip memory (registers, LDS, caches) is 10×+ faster.</li>
+        <li><b>Role:</b> holds the model weights, activations, and data. Everything the CUs compute is fetched from (and written back to) HBM.</li>
+        <li><b>Host path:</b> data arrives from host DRAM by <b>DMA</b> over PCIe (or Infinity Fabric on Instinct systems) — the CPU issues the copy but never touches the data in between.</li>
+      </ul>
+      <div class="mermaid">flowchart LR
+  HM["host memory<br/>DRAM"] -- "DMA over PCIe / xGMI" --> HBM["HBM stacks<br/>192 GB · 5.3 TB/s"]
+  HBM -- "feeds" --> XCD["XCDs<br/>CUs + on-chip caches"]
+  classDef host fill:#26262e,stroke:#4a4a5a,color:#b8b8c6
+  classDef slow fill:#3a2424,stroke:#b05a5a,color:#f2dede
+  classDef fast fill:#33261c,stroke:#c07840,color:#f5e8da
+  class HM host
+  class HBM slow
+  class XCD fast</div>
+      <p>Remember the hierarchy: HBM is <b>big and slow</b>; registers and LDS are <b>tiny and fast</b>; the caches in between. Optimizing a kernel is largely the art of not waiting on HBM.</p>`},
+    {id:"m1-roc", level:"Basic", title:"What is AMD ROCm?", html:`
+      <p><b>ROCm</b> is AMD's <b>open software stack for GPU computing</b>: runtime, compilers, libraries, and tools. Combined with an AMD GPU (Instinct or Radeon), it gives you accelerated compute for AI, HPC, and GPU applications.</p>
+      <div class="mermaid">flowchart TD
+  A["AI &amp; HPC applications<br/>your code"] --> E["AI ecosystem<br/>PyTorch · JAX · TF · ONNX · Triton · DeepSpeed · vLLM"]
+  E --> R["AMD ROCm<br/>libraries · tools · compilers · runtimes"]
+  R --> D["AMD GPU driver"]
+  D --> O["Supported OS<br/>Ubuntu · Debian · RHEL · Rocky · SLES · Windows (limited)"]
+  O --> H["Hardware<br/>AMD Instinct · AMD Radeon"]
+  classDef rock fill:#33261c,stroke:#c07840,color:#f5e8da
+  class R rock</div>
+      <ul>
+        <li><b>Open software stack</b> — core components are published openly; inspect, build, debug, contribute.</li>
+        <li><b>CUDA source portability</b> — HIP gives you a CUDA-like C++ model; hipify migrates existing CUDA source.</li>
+        <li><b>Deployed at scale</b> — Azure MI300X, OCI MI355X, El Capitan (MI300A), Frontier (MI250X).</li>
+      </ul>`},
+    {id:"m1-compat", level:"Core", title:"Releases &amp; compatibility targets", html:`
+      <p>Each GPU family maps to a fixed architecture and an LLVM target used at compile time:</p>
+      <table>
+        <tr><th>Product</th><th>Architecture</th><th>LLVM target</th></tr>
+        <tr><td>MI355X · MI350X · MI350P</td><td>CDNA 4</td><td><code>gfx950</code></td></tr>
+        <tr><td>MI325X · MI300X · MI300A</td><td>CDNA 3</td><td><code>gfx942</code></td></tr>
+        <tr><td>MI250X · MI250 · MI210</td><td>CDNA 2</td><td><code>gfx90a</code></td></tr>
+        <tr><td>MI100</td><td>CDNA 1</td><td><code>gfx908</code></td></tr>
+        <tr><td>Radeon RX 9070/9060</td><td>RDNA 4</td><td><code>gfx1200/1201</code></td></tr>
+        <tr><td>Radeon RX 7900/7800/7700</td><td>RDNA 3</td><td><code>gfx1100/1101</code></td></tr>
+      </table>
+      <p>For MI300X: compile with <code>--offload-arch=gfx942</code> (or target <code>gfx942</code> directly). The hardware target is fixed; ROCm support is release-specific.</p>`},
+    {id:"m1-hip", level:"Basic", title:"What is HIP?", html:`
+      <p><b>HIP = Heterogeneous-compute Interface for Portability.</b> It lets you maintain <b>one source code base</b> that compiles for AMD <i>or</i> NVIDIA GPUs.</p>
+      <div class="mermaid">flowchart LR
+  S["my_kernel.hip<br/>your source"] --> H["hipcc"]
+  H -->|"AMD GPU"| A["amdclang++ → AMD ISA"]
+  H -->|"NVIDIA GPU"| N["nvcc → NVIDIA PTX"]</div>
+      <ul>
+        <li><b>Not emulation</b> — a real portability layer. The same <code>.hip</code> file compiles on either platform, no #ifdefs.</li>
+        <li><b>CUDA-like syntax</b> — <code>__global__</code>, <code>&lt;&lt;&lt;grid,block&gt;&gt;&gt;</code>, <code>threadIdx</code>, <code>blockIdx</code>.</li>
+        <li><b>Porting path</b> — hipify tools translate CUDA source to HIP: the kernel body stays identical, only API prefixes change (<code>cudaMalloc</code> → <code>hipMalloc</code>).</li>
+      </ul>`,
+      cp:{q:"Why does PyTorch use the device string 'cuda' even on AMD hardware?", opts:[
+        "It is a compatibility alias that maps onto HIP",
+        "PyTorch silently runs the real CUDA runtime on AMD",
+        "The AMD GPU emulates NVIDIA hardware at run time",
+        "It is a leftover bug scheduled for a future fix"
+      ], a:0, why:"The 'cuda' string is kept for backward compatibility: on AMD, the torch.cuda API is a thin alias layer dispatching to HIP/ROCm underneath, so identical code runs on both vendors. No NVIDIA runtime executes on AMD and nothing is emulated."}},
+    {id:"m1-tools", level:"Core", title:"ROCm tools — the daily loop", html:`
+      <p>Four command-line tools cover the full loop — from "is the GPU alive?" to "why is this kernel slow?":</p>
+      <table>
+        <tr><th>Tool</th><th>What it does</th><th>When you use it</th></tr>
+        <tr><td><code>amd-smi</code></td><td>GPU dashboard: temp, clocks, memory, power, utilization</td><td>Quick health check</td></tr>
+        <tr><td><code>rocminfo</code></td><td>Lists GPUs/CPUs: name, CU count, ISA, wavefront size</td><td>First thing after install</td></tr>
+        <tr><td><code>hipcc</code></td><td>HIP compiler — auto-detects GPU, emits native code</td><td>Every compile</td></tr>
+        <tr><td><code>rocprofv3</code></td><td>Kernel times, HW counters, occupancy metrics</td><td>Profiling</td></tr>
+      </table>`,
+      cp:{q:"Which command lists the GPUs the runtime can see — including compute-unit count and wavefront size?", opts:[
+        "rocminfo","amd-smi","hipcc","rocprofv3"
+      ], a:0, why:"rocminfo enumerates the agents the runtime discovers and reports per-GPU details like gfx target, CU count, and wavefront size. amd-smi is health/telemetry, hipcc compiles, rocprofv3 profiles."}}
+  ]
+},
+{
+  id:"m2", num:"02", title:"AMD Instinct Architecture", slides:"24–40",
+  tag:"The MI300 package down to one CU, memory hierarchy, SIMT, CDNA vs RDNA.",
+  slides:[
+    {id:"m2-lineage", level:"Core", title:"The Instinct lineage", html:`
+      <p>Each CDNA generation roughly doubles peak AI throughput and lands on an annual cadence:</p>
+      <table>
+        <tr><th>Generation</th><th>Year</th><th>Milestone</th><th>Flagship specs</th></tr>
+        <tr><td>MI25/MI50</td><td>2017–18</td><td>GCN — vector compute begins</td><td>—</td></tr>
+        <tr><td>MI100</td><td>2020</td><td>CDNA 1 — first matrix cores</td><td>—</td></tr>
+        <tr><td>MI200</td><td>2021</td><td>CDNA 2 — multi-die, strong FP64</td><td>—</td></tr>
+        <tr><td>MI300/325</td><td>2023–24</td><td>CDNA 3 — 3D chiplets, FP8</td><td>192 GB HBM3 · 5.3 TB/s · ~5.2 PFLOPS FP8</td></tr>
+        <tr><td>MI350/355</td><td>2025</td><td>CDNA 4 — FP6/FP4</td><td>288 GB · 8.0 TB/s · ~10 PFLOPS FP8</td></tr>
+        <tr><td>MI400</td><td>H2 2026</td><td>CDNA Next — HBM4, UALink</td><td>432 GB HBM4 · 19.6 TB/s</td></tr>
+      </table>`},
+    {id:"m2-anatomy", level:"Core", title:"MI300X — package, XCD, compute unit", html:`
+      <p>The MI300X is a <b>multi-die package</b>. The PDF's three-panel illustration zooms from the full package down to one compute unit:</p>
+      <div class="mermaid">flowchart TD
+  P["Full package<br/>8 XCDs + 8 HBM3 stacks + PCIe 5 + Infinity Fabric + 256 MB Infinity Cache<br/>192 GB HBM3 · 5.3 TB/s"]
+  P -->|"zoom in"| X["One XCD — Accelerator Compute Die<br/>38 active CUs + 4 MB L2 shared by the die<br/>304 active CUs total across 8 XCDs"]
+  X -->|"zoom in"| C["One CU<br/>4 SIMDs × 16 ALUs + MFMA matrix engine + scalar unit<br/>+ LDS 64 KB + register file + L1 32 KB"]
+  classDef deep fill:#33261c,stroke:#c07840,color:#f5e8da
+  class C deep</div>
+      <div class="note"><span class="nl">Remember</span><p>Nesting is <b>Package ⊃ XCD ⊃ CU</b>. The XCD is the die; CUs live inside it.</p></div>`,
+      cp:{q:"On the MI300X, what is the correct nesting of hardware levels (outermost to innermost)?", opts:[
+        "Package → XCD → Compute Unit",
+        "XCD → Package → Compute Unit",
+        "Compute Unit → XCD → Package",
+        "Package → Compute Unit → XCD"
+      ], a:0, why:"One package contains 8 XCDs (dies), and each XCD contains 38 CUs — 304 active CUs total. The other orderings invert the containment."}},
+    {id:"m2-simd", level:"Core", title:"The SIMD unit and the wavefront", html:`
+      <p>Each <b>SIMD unit is 16 lanes wide</b> — one lane is one ALU. The 16 lanes execute the <b>same instruction</b> on 16 different data elements, one instruction per SIMD per cycle.</p>
+      <ul>
+        <li><b>One CU = 4 SIMDs × 16 lanes = 64 ALUs.</b></li>
+        <li>A <b>wavefront</b> is <b>64 threads executed in lockstep</b> — the AMD analogue of NVIDIA's 32-thread warp.</li>
+        <li>Since a SIMD has only 16 lanes, one wavefront instruction takes <b>4 cycles</b> (16 lanes × 4 steps = 64 threads).</li>
+        <li>Software nesting <b>grid ⊃ block ⊃ wavefront</b> maps onto this hardware.</li>
+      </ul>`,
+      cp:{q:"On AMD CDNA (Instinct) GPUs, how many threads make up one wavefront?", opts:[
+        "64","128","32","16"
+      ], a:0, why:"A CDNA wavefront is 64 work-items executing in lockstep on a SIMD unit — twice the size of NVIDIA's 32-thread warp. (RDNA added a wave32 mode, but CDNA is unconditionally 64.)"}},
+    {id:"m2-mfma", level:"Deep", title:"MFMA — one instruction, one matrix tile", html:`
+      <p>The <b>Matrix Fused Multiply-Add (MFMA)</b> engine computes a full multiply-accumulate tile — <code>D = A × B + C</code> — in a <b>single instruction</b>. It is the building block of every GEMM.</p>
+      <div class="mermaid">flowchart LR
+  A["A tile<br/>FP16"] --> MF["MFMA matrix core<br/>one instruction"] --> D["D = A×B + C tile<br/>FP32 accumulate"]
+  B["B tile<br/>FP16"] --> MF
+  classDef core fill:#33261c,stroke:#c07840,color:#f5e8da
+  class MF core</div>
+      <ul>
+        <li>Example instruction: <code>V_MFMA_F32_16x16x16_F16</code> — FP16 inputs, <b>FP32 accumulate</b>.</li>
+        <li><b>4 matrix cores per CU</b>, one per SIMD, sharing the vector registers.</li>
+        <li>One MFMA replaces ~4,000 scalar FMAs for a 16×16 tile. Tile shapes: 16×16, 32×32, …</li>
+        <li><b>70–90% of AI compute is GEMM</b> — rocBLAS / MIOpen use MFMA automatically.</li>
+      </ul>`},
+    {id:"m2-mem-intro", level:"Core", title:"The memory hierarchy: the pyramid", html:`
+      <p>Bandwidth climbs and latency drops the closer data sits to the CU. The PDF draws a six-layer pyramid — fastest and smallest at the top, largest and slowest at the bottom:</p>
+      <div class="mermaid">flowchart TD
+  R["Registers VGPRs<br/>~100s of TB/s · ~0 cycles"] --> L["LDS shared memory<br/>64 KB per CU · tens of cycles"]
+  L --> L1["L1 cache<br/>32 KB per CU"]
+  L1 --> L2["L2 cache<br/>4 MB per XCD · ~34 TB/s"]
+  L2 --> IC["Infinity Cache<br/>256 MB · ~17 TB/s"]
+  IC --> H["HBM global memory<br/>192 GB · 5.3 TB/s · slowest"]
+  classDef fastest fill:#33261c,stroke:#c07840,color:#f5e8da
+  classDef near fill:#2e2c1e,stroke:#a08a45,color:#efe8d5
+  classDef mid fill:#26303a,stroke:#5a8ab0,color:#e8eef5
+  classDef slow fill:#3a2424,stroke:#b05a5a,color:#f2dede
+  class R fastest
+  class L,L1 near
+  class L2,IC mid
+  class H slow</div>
+      <p>The next slides walk each level, then the rules of thumb for using the pyramid well.</p>`,
+      cp:{q:"In the GPU memory hierarchy, which memory is the largest but also the slowest?", opts:[
+        "HBM (global memory)","L2 cache (on-chip)","Registers (VGPRs)","LDS (shared memory)"
+      ], a:0, why:"HBM sits at the bottom of the hierarchy: by far the largest capacity (192 GB on MI300X) but the highest latency and lowest per-request bandwidth. Registers and LDS are tiny but near-instant."}},
+    {id:"m2-mem-onchip", level:"Core", title:"On-chip memory: VGPRs, LDS, L1", html:`
+      <table>
+        <tr><th>Level</th><th>Capacity</th><th>Bandwidth</th><th>Latency</th><th>Scope</th></tr>
+        <tr><td>Registers (VGPRs)</td><td>up to 256 / thread</td><td>~100s of TB/s</td><td>~0 cycles</td><td>private per thread</td></tr>
+        <tr><td>LDS (shared)</td><td>64 KB / CU</td><td>~10s of TB/s</td><td>~tens of cycles</td><td>shared by one workgroup</td></tr>
+        <tr><td>L1 cache</td><td>32 KB / CU</td><td>~10s of TB/s</td><td>~tens of cycles</td><td>per CU</td></tr>
+      </table>
+      <ul>
+        <li><b>VGPRs</b> — each thread's own registers; the compiler keeps hot values here. More VGPRs per thread = fewer resident wavefronts (occupancy trade-off).</li>
+        <li><b>LDS</b> — a scratchpad <b>explicitly managed by the programmer</b> (<code>__shared__</code> in HIP); shared by all threads of one workgroup; used for staging tiles and sharing data between threads.</li>
+        <li><b>L1</b> — hardware-managed cache per CU.</li>
+      </ul>`},
+    {id:"m2-mem-offchip", level:"Core", title:"Off-chip memory: L2, Infinity Cache, HBM", html:`
+      <table>
+        <tr><th>Level</th><th>Capacity</th><th>Bandwidth</th><th>Latency</th><th>Scope</th></tr>
+        <tr><td>L2 cache</td><td>4 MB / XCD (32 MB total)</td><td>~34 TB/s</td><td>~hundreds of cycles</td><td>shared by one XCD's CUs</td></tr>
+        <tr><td>Infinity Cache</td><td>256 MB</td><td>~17 TB/s</td><td>~hundreds of cycles</td><td>package-wide (on I/O dies)</td></tr>
+        <tr><td>HBM (global)</td><td>192 GB</td><td>~5.3 TB/s</td><td>slowest</td><td>device-wide</td></tr>
+      </table>
+      <ul>
+        <li><b>L2</b> — bigger and slower than L1; shared across a whole die, so it catches data shared between CUs.</li>
+        <li><b>Infinity Cache</b> — a large last-level cache on the I/O dies; catches HBM traffic before it leaves the package.</li>
+        <li><b>HBM</b> — the memory itself: stacked DRAM on the package, 8 stacks, 192 GB, 5.3 TB/s. Everything else exists to keep you out of here.</li>
+      </ul>
+      <div class="note"><span class="nl">The gap</span><p>On-chip memory delivers roughly <b>10× or more</b> the bandwidth of HBM, with far lower latency. If a thread's data isn't on-chip, it must reach out to HBM — hundreds of cycles per access.</p></div>`},
+    {id:"m2-mem-rules", level:"Core", title:"Rules of thumb for the hierarchy", html:`
+      <p><b>Ordering:</b> VGPRs &gt; LDS &gt; L1 &gt; L2 &gt; Infinity Cache &gt; HBM — keep hot data as close to the CU as possible.</p>
+      <ul>
+        <li><b>Reuse beats re-fetch:</b> if a kernel reuses data, hold values in registers through tiling, stage shared data in LDS, or let the caches catch the rest — rather than re-fetching from HBM.</li>
+        <li><b>Occupancy trade-off:</b> more VGPRs per thread means fewer resident wavefronts, which weakens latency hiding. The compiler balances these.</li>
+        <li><b>Explicit vs managed:</b> registers and caches are managed for you; LDS is yours to allocate and synchronize (<code>__shared__</code> + <code>__syncthreads()</code>).</li>
+      </ul>`},
+    {id:"m2-simt", level:"Core", title:"SIMT execution", html:`
+      <p><b>SIMT — Single Instruction, Multiple Threads.</b> One instruction is issued to a 64-thread wavefront; all threads execute it at once, each on its own data, in its own registers.</p>
+      <ul>
+        <li><b>Shared program counter</b> — the 64 threads advance in lockstep, one instruction at a time.</li>
+        <li><b>Branches?</b> When threads diverge on if/else, the hardware masks inactive lanes automatically — but both sides of the branch execute, so divergence costs time.</li>
+        <li>MI300X: 304 CUs × 64 ALUs ≈ <b>20,000 threads executing simultaneously</b>.</li>
+      </ul>`},
+    {id:"m2-latency", level:"Deep", title:"Latency hiding — the timeline", html:`
+      <p>The PDF illustrates latency hiding with a Gantt-style timeline of three wavefronts on a single SIMD:</p>
+      <div class="mermaid">flowchart LR
+  T1["WF A runs"] --> T2["WF A stalls on HBM<br/>WF B runs instead"]
+  T2 --> T3["WF B finishes<br/>WF A resumes · WF C ready"]
+  classDef run fill:#1d3a2a,stroke:#4caf7d,color:#e0f2e8
+  classDef stall fill:#3a2424,stroke:#b05a5a,color:#f2dede
+  classDef ready fill:#22303c,stroke:#5a8ab0,color:#e8eef5
+  class T1 run
+  class T2 stall
+  class T3 ready</div>
+      <ul>
+        <li><b>On memory stall:</b> when wavefront A stalls on HBM, the scheduler switches to wavefront B in the next cycle — zero context-switch cost.</li>
+        <li><b>More waves = more hiding:</b> each CDNA 3 CU can keep up to <b>32 wavefronts in flight</b> — the depth of the latency-hiding pipeline.</li>
+        <li>Only one wavefront issues on a SIMD at a time; when it stalls, the SIMD switches to a ready wavefront, so it's never idle.</li>
+        <li><b>Why thousands of threads?</b> Not for parallelism alone — so the CU is never idle while memory is in flight.</li>
+      </ul>`,
+      cp:{q:"Why do we typically launch thousands of threads in a HIP kernel instead of writing a loop over the data?", opts:[
+        "To work on many data elements in parallel and hide memory latency",
+        "Because HIP kernel bodies cannot hold loops",
+        "To let the GPU boost its clock frequency",
+        "To keep hipcc from warning about long loops"
+      ], a:0, why:"Thousands of threads fill the machine: while some stall on memory, others keep the CUs busy — latency hiding. Kernel bodies can contain loops, and thread count has nothing to do with clock boost."}},
+    {id:"m2-cdnardna", level:"Core", title:"CDNA vs RDNA", html:`
+      <p>AMD builds two GPU architectures. <b>Same HIP source compiles for both</b> — hipcc reads the target gfx code to pick opcodes.</p>
+      <table>
+        <tr><th></th><th>CDNA — Instinct</th><th>RDNA — Radeon</th></tr>
+        <tr><td>Focus</td><td>Data-center AI and HPC</td><td>Workstation AI and graphics</td></tr>
+        <tr><td>Wavefront</td><td>64 threads</td><td>32 threads</td></tr>
+        <tr><td>Matrix acceleration</td><td>MFMA (dedicated matrix cores)</td><td>WMMA (AI accelerators)</td></tr>
+        <tr><td>Memory</td><td>HBM</td><td>GDDR</td></tr>
+        <tr><td>Graphics hardware</td><td>None</td><td>Rasterizers, ray tracing, display</td></tr>
+        <tr><td>gfx examples</td><td>gfx90a, gfx942, gfx950</td><td>gfx1100, gfx1201</td></tr>
+      </table>
+      <p>Per-GPU jump from workstation (Radeon AI Pro R9700: 32 GB GDDR6, 640 GB/s, 191 TFLOPS FP16) to data center (MI355X: 288 GB HBM3E, 8 TB/s, 2.5 PFLOPS): ≈9× memory, ≈12× bandwidth, ≈13× FP16 throughput — and Infinity Fabric lets a node act as one accelerator.</p>`,
+      cp:{q:"Which statement best describes the key difference between CDNA and RDNA?", opts:[
+        "CDNA is for data-center compute; RDNA is for graphics and workstation AI",
+        "RDNA GPUs cannot execute HIP kernels; only CDNA can",
+        "CDNA is for consumer graphics; RDNA for the data center",
+        "Both use 64-wide wavefronts and differ only in clocks"
+      ], a:0, why:"CDNA powers Instinct data-center parts (wave64, MFMA, HBM); RDNA powers Radeon (wave32, WMMA, GDDR, rasterizers). RDNA GPUs can run HIP kernels via ROCm, and the architectures differ in wavefront width and ISA — far more than clocks."}}
+  ]
+},
+{
+  id:"m3", num:"03", title:"ROCm Libraries and AI Frameworks", slides:"41–62",
+  tag:"Pre-tuned building blocks, PyTorch on ROCm, torch.compile, RCCL and vLLM.",
+  slides:[
+    {id:"m3-layer", level:"Basic", title:"Where libraries sit in the stack", html:`
+      <p>Before writing a kernel, check whether a tuned library already does the work. ROCm libraries form one discrete layer between your frameworks and the HIP runtime:</p>
+      <div class="mermaid">flowchart TD
+  A["Your application<br/>PyTorch / JAX / TensorFlow / your code"] --> L["ROCm libraries — the focus of this module<br/>rocBLAS · MIOpen · rocFFT · …"]
+  L --> H["HIP runtime<br/>C++ runtime API"]
+  H --> S["HSA runtime + amdgpu driver"]
+  S --> W["AMD Instinct GPU hardware<br/>CUs · MFMA · HBM · Infinity Fabric"]</div>`,
+      cp:{q:"Which ROCm library is responsible for dense GEMM (general matrix multiply)?", opts:[
+        "rocBLAS","rocSPARSE","rocFFT","rocSOLVER"
+      ], a:0, why:"rocBLAS implements BLAS; GEMM (level-3, dense matrix–matrix multiply) is its core routine. rocSPARSE handles sparse formats, rocFFT does FFTs, rocSOLVER builds factorizations on top of rocBLAS."}},
+    {id:"m3-libs", level:"Basic", title:"The seven compute libraries", html:`
+      <table>
+        <tr><th>Library</th><th>What it does</th><th>Used for</th></tr>
+        <tr><td><code>rocBLAS / hipBLASLt</code></td><td>Dense linear algebra — GEMM</td><td>Every linear layer and attention head</td></tr>
+        <tr><td><code>MIOpen</code></td><td>Deep-learning primitives — convolution</td><td>CNN conv layers (cuDNN analogue)</td></tr>
+        <tr><td><code>rocFFT</code></td><td>1D/2D/3D FFTs, batched, R2C/C2R</td><td>Signal processing, physics</td></tr>
+        <tr><td><code>rocSOLVER</code></td><td>LU, Cholesky, QR, SVD, eigenvalue</td><td>Scientific computing, PCA, regression</td></tr>
+        <tr><td><code>rocRAND</code></td><td>Pseudo- and quasi-random generators</td><td>Simulation, sampling, Monte Carlo</td></tr>
+        <tr><td><code>rocSPARSE</code></td><td>Sparse formats: CSR, CSC, COO, ELL, BSR, HYB</td><td>Graphs, recommenders, sparse solvers</td></tr>
+        <tr><td><code>rocPRIM / hipCUB</code></td><td>Reduce, scan, sort, select</td><td>Custom kernel building blocks</td></tr>
+      </table>`},
+    {id:"m3-gemm", level:"Core", title:"rocBLAS — BLAS levels and GEMM", html:`
+      <p><b>BLAS levels:</b> L1 vector–vector (AXPY, DOT) · L2 matrix–vector (GEMV) · L3 matrix–matrix (<b>GEMM</b>).</p>
+      <p><code>GEMM: D = α·A·B + β·C</code> — sits inside every linear layer and attention head. Why rocBLAS is fast:</p>
+      <ul>
+        <li>Calls the <b>MFMA matrix engine</b> directly.</li>
+        <li>Tile sizes selected per CDNA generation to maximize <b>LDS reuse</b> and saturate the MFMA engines.</li>
+        <li>Software pipeline depth tuned to hide memory latency behind compute.</li>
+      </ul>`},
+    {id:"m3-hipblaslt", level:"Deep", title:"hipBLASLt — programmable GEMM", html:`
+      <p><b>hipBLASLt</b> is the GEMM-focused successor API on top of the same matrix engines:</p>
+      <ul>
+        <li><b>Programmable layouts, types, and heuristics</b> — you describe the problem; a heuristic database picks the best kernel.</li>
+        <li><b>Fused epilogue:</b> <code>Y = Activation(α·A·B + β·C + bias)</code> — bias and activation run inside the GEMM kernel instead of separate passes.</li>
+        <li><b>FP8 support</b> on CDNA 3 and newer.</li>
+      </ul>
+      <div class="note"><span class="nl">Why deep</span><p>Fusing the epilogue matters for the same reason MIOpen fusion does: intermediate results stay on-chip instead of round-tripping through HBM.</p></div>`},
+    {id:"m3-miopen", level:"Basic", title:"MIOpen — DL primitives", html:`
+      <p>MIOpen is AMD's cuDNN analogue: tuned deep-learning primitives used by PyTorch under the hood for conv and batch-norm.</p>
+      <table>
+        <tr><th>Feature</th><th>Detail</th></tr>
+        <tr><td>Operations</td><td>Convolution (fwd + bwd, 2D/3D, multi-algo), batch norm, pooling, activations, RNN/LSTM/GRU, softmax</td></tr>
+        <tr><td>Multi-algorithm dispatch</td><td>Winograd · GEMM · direct · implicit-GEMM — picked per shape</td></tr>
+        <tr><td>Multi-precision</td><td>fp32 · fp16 · bf16 · int8</td></tr>
+        <tr><td>Operator fusion</td><td>conv + bias + activation in a single kernel</td></tr>
+      </table>`},
+    {id:"m3-autotune", level:"Deep", title:"MIOpen autotune — learn once, reuse later", html:`
+      <p>When PyTorch calls <code>conv2d()</code> on ROCm, the convolution is handed to MIOpen. The first encounter with a shape pays the full tuning cost; identical later problems take the fast path:</p>
+      <div class="mermaid">flowchart TD
+  A["PyTorch conv2d x,w<br/>build convolution problem<br/>shape · dtype · layout · params"] --> Q{"FindDb hit?"}
+  Q -->|"YES — known problem"| F["load solution from FindDb<br/>+ tuned params from PerfDb"]
+  Q -->|"NO — new problem"| N["try candidate solutions<br/>tune, benchmark, save best"]
+  F --> K{"kernel cache hit?"}
+  K -->|"YES"| L2["launch on GPU"]
+  K -->|"NO"| K2["compile + update cache"] --> L2
+  N --> L2
+  classDef fast fill:#1d3a2a,stroke:#4caf7d,color:#e0f2e8
+  classDef tune fill:#33261c,stroke:#c07840,color:#f5e8da
+  class L2 fast
+  class N tune</div>
+      <ul>
+        <li><b>FindDb</b> — remembers the best <i>algorithm</i> for a convolution problem.</li>
+        <li><b>PerfDb</b> — remembers low-level tuning (tile size, block size).</li>
+        <li><b>Kernel cache</b> — reuses compiled GPU kernels to avoid recompiles.</li>
+      </ul>`},
+    {id:"m3-fusion", level:"Deep", title:"Fusion — why one kernel beats three", html:`
+      <p>Without fusion, each primitive writes its output to HBM and the next reads it back. With fusion, the whole chain runs in one kernel:</p>
+      <div class="mermaid">flowchart LR
+  subgraph EAGER["no fusion — three HBM round-trips"]
+    direction LR
+    E1["conv"] --> E2["→ HBM →"] --> E3["bias"] --> E4["→ HBM →"] --> E5["relu"]
+  end
+  subgraph FUSED["fused — one kernel"]
+    direction LR
+    F1["conv + bias + relu<br/>intermediates stay on-chip"]
+  end
+  classDef hbm fill:#3a2424,stroke:#b05a5a,color:#f2dede
+  classDef win fill:#1d3a2a,stroke:#4caf7d,color:#e0f2e8
+  class E2,E4 hbm
+  class F1 win</div>
+      <ul>
+        <li>Fusion <b>reduces off-chip memory access</b> — the dominant cost for small layers.</li>
+        <li>It also <b>avoids kernel launch overhead</b> — one launch instead of three.</li>
+        <li>MIOpen does it for conv stacks; <code>torch.compile</code> does it for pointwise chains (Module 3.13).</li>
+      </ul>`},
+    {id:"m3-paths", level:"Core", title:"Three customization paths", html:`
+      <p>When the libraries don't cover your op, three paths with increasing control and effort:</p>
+      <ol>
+        <li><b>ROCm libraries</b> (rocBLAS · MIOpen · hipBLASLt) — <code>torch.matmul(a, b)</code>; easiest, limited custom fusion.</li>
+        <li><b>Triton</b> — a Python kernel DSL. Write block-level logic; it compiles for the GPU. <code>@triton.jit</code>, <code>@triton.autotune</code> benchmarks configs per shape, and the same source targets AMD and NVIDIA. On AMD, Triton is the key GPU codegen path for <code>torch.compile</code>.</li>
+        <li><b>Raw HIP</b> — HIP C++ kernels through amdclang/LLVM; maximum control, most effort.</li>
+      </ol>`},
+    {id:"m3-pytorch", level:"Core", title:"PyTorch on ROCm", html:`
+      <p>Same workflows, same <code>torch.cuda</code> API — on AMD, the <code>'cuda'</code> device string is a <b>compatibility alias that maps onto HIP</b>.</p>
+      <table>
+        <tr><th>PyTorch op</th><th>Maps to</th></tr>
+        <tr><td><code>inputs.to(device)</code></td><td><code>hipMemcpy</code> / <code>hipMemcpyAsync</code></td></tr>
+        <tr><td><code>model(inputs)</code></td><td>MIOpen + rocBLAS/hipBLASLt GEMMs + HIP kernels</td></tr>
+        <tr><td><code>loss.backward()</code></td><td>Autograd → the same GEMM/primitive kernels</td></tr>
+        <tr><td><code>optimizer.step()</code></td><td>HIP parameter-update kernels</td></tr>
+      </table>
+      <p>PyTorch does not talk to HIP directly for standard ops — it goes through the libraries, which call HIP underneath.</p>`},
+    {id:"m3-compile", level:"Core", title:"torch.compile — fusion at the framework level", html:`
+      <p>A one-line change: <code>model = torch.compile(model)</code>. Default backend = TorchInductor; on AMD it emits <b>Triton kernels</b> and calls ROCm libraries.</p>
+      <div class="mermaid">flowchart LR
+  subgraph EAGER["eager mode — separate ops"]
+    direction LR
+    E1["conv"] --> E2["bias"] --> E3["relu"] --> E4["matmul"]
+  end
+  subgraph COMP["torch.compile — fused ops"]
+    direction LR
+    F1["conv"] --> F2["fused bias + relu"] --> F3["conv"] --> F4["fused bias + relu"] --> F5["matmul"]
+  end
+  classDef fus fill:#1d3a2a,stroke:#4caf7d,color:#e0f2e8
+  class F2,F4 fus</div>
+      <ul>
+        <li><b>Operator fusion</b> — fewer intermediate HBM reads/writes.</li>
+        <li><b>Fewer launches</b> — each launch has overhead; fewer launches reduce CPU load and GPU idle time.</li>
+        <li><b>Memory planning</b> — the compiler reuses temporary buffers.</li>
+        <li><b>Optional auto-tune</b> — <code>mode="max-autotune"</code> benchmarks Triton tile configs per shape.</li>
+      </ul>`,
+      cp:{q:"On AMD hardware, what does torch.compile use as its key GPU code-generation path?", opts:[
+        "Triton kernels (via TorchInductor)",
+        "It recompiles CUDA at run time",
+        "hipify-perl, translating Python to CUDA",
+        "It only runs in eager mode on AMD"
+      ], a:0, why:"torch.compile captures the graph and TorchInductor generates Triton kernels — on ROCm, Triton is the main codegen path — fusing ops, cutting launches, and planning memory."}},
+    {id:"m3-rccl", level:"Core", title:"RCCL — multi-GPU collectives", html:`
+      <p><b>RCCL</b> is AMD's NCCL counterpart — the collectives behind <code>torch.distributed</code>, DeepSpeed, and Megatron-LM:</p>
+      <div class="mermaid">flowchart LR
+  G0["GPU 0"] --> RC
+  G1["GPU 1"] --> RC
+  G2["GPU 2"] --> RC
+  G3["GPU 3"] --> RC
+  subgraph RC["RCCL collectives"]
+    AR["All-Reduce — every GPU gets Σ"]
+    AG["All-Gather — all get the concatenation"]
+    RS["Reduce-Scatter — each gets 1 reduced chunk"]
+    BC["Broadcast — one-to-many"]
+    AA["All-to-All — chunk per destination"]
+  end</div>
+      <table>
+        <tr><th>Collective</th><th>Used for</th></tr>
+        <tr><td>All-Reduce</td><td>Data-parallel gradient sync</td></tr>
+        <tr><td>All-Gather</td><td>FSDP / ZeRO-3 parameter gather</td></tr>
+        <tr><td>Reduce-Scatter</td><td>FSDP / ZeRO-3 gradient sharding</td></tr>
+        <tr><td>Broadcast</td><td>Initial parameter sync</td></tr>
+        <tr><td>All-to-All</td><td>MoE token routing</td></tr>
+      </table>
+      <p>Topology-aware paths: within a node xGMI / Infinity Fabric or PCIe; across nodes RoCE, InfiniBand, or TCP/IP.</p>`,
+      cp:{q:"Which RCCL collective sums data across all GPUs and returns the identical full result to every GPU?", opts:[
+        "All-Reduce","Broadcast","All-Gather","All-to-All"
+      ], a:0, why:"All-Reduce combines (typically sums) all GPUs' buffers and delivers the identical full result to every GPU — the workhorse of gradient averaging. Broadcast/All-Gather move data without summing; All-to-All exchanges distinct chunks."}},
+    {id:"m3-vllm", level:"Basic", title:"Serving LLMs: PyTorch and vLLM", html:`
+      <p><b>Direct PyTorch inference</b> — suits custom, general-purpose workflows: full control over preprocessing, logic, and outputs; simple deployment.</p>
+      <p><b>vLLM</b> — specialized LLM inference and serving engine on top of PyTorch:</p>
+      <ul>
+        <li><b>PagedAttention</b> — manages the KV cache in page-like blocks (less fragmentation).</li>
+        <li><b>Continuous batching</b> — dynamically batches active requests for throughput.</li>
+        <li><b>Quantization</b> — lower precision reduces memory use.</li>
+        <li><b>OpenAI-compatible API</b> — integrates with existing clients; official ROCm docker image.</li>
+      </ul>`}
+  ]
+},
+{
+  id:"m4", num:"04", title:"HIP Programming & Porting", slides:"63–100",
+  tag:"Host-device model, thread hierarchy, vector addition, errors, timing, HIPIFY.",
+  slides:[
+    {id:"m4-hostdev", level:"Basic", title:"The host-device model", html:`
+      <p>The CPU and GPU are two independent processors, each with its own memory. The CPU <b>orchestrates</b> — allocates, copies, launches. The GPU <b>computes</b>. Data moves host DRAM ↔ GPU HBM by DMA over PCIe / Infinity Fabric.</p>
+      <div class="mermaid">flowchart LR
+  subgraph HOST["HOST · CPU — orchestrator"]
+    direction TB
+    C["CPU cores"]
+    HM["host memory · DRAM"]
+  end
+  subgraph DEV["DEVICE · GPU — compute"]
+    direction TB
+    CU["compute units"]
+    DM["device memory · HBM"]
+  end
+  HM -- "1. hipMemcpy — data in (DMA)" --> DM
+  DM -- "2. results back" --> HM
+  C -. "3. launch kernel — returns immediately" .-> CU
+  C -. "4. hipDeviceSynchronize — wait" .-> CU
+  classDef host fill:#26262e,stroke:#4a4a5a,color:#b8b8c6
+  classDef dev fill:#33261c,stroke:#c07840,color:#f5e8da
+  class C,HM host
+  class CU,DM dev</div>
+      <ul>
+        <li><b>Async by default</b> — the kernel launch returns immediately; the CPU can queue more work while the GPU executes.</li>
+        <li><b>Sync only where you ask</b> — four mechanisms: blocking <code>hipMemcpy</code>, <code>hipDeviceSynchronize()</code>, <code>hipGetLastError()</code>, HIP events.</li>
+      </ul>
+      <div class="note"><span class="nl">Vocabulary</span><p>Host memory is <b>DRAM</b>, device memory is <b>HBM</b>. Convention: host pointers prefixed <code>h_</code>, device pointers <code>d_</code>.</p></div>`,
+      cp:{q:"A HIP kernel launch with <<<grid, block>>> is, with respect to the host:", opts:[
+        "Asynchronous; synchronize before reading its results",
+        "Blocking; the host waits until the kernel has finished",
+        "Asynchronous only if launched on a non-default stream",
+        "Blocking, and it copies the results back automatically"
+      ], a:0, why:"The launch enqueues the kernel on a stream and returns immediately. You must synchronize (hipDeviceSynchronize, hipStreamSynchronize, or an implicitly-synchronizing memcpy) before reading results. No copy happens automatically."}},
+    {id:"m4-threads", level:"Basic", title:"Thread hierarchy: grid → block → wavefront", html:`
+      <p>HIP organizes threads in a nesting that maps onto the hardware:</p>
+      <div class="mermaid">flowchart TD
+  G["GRID — array of blocks"] --> B["BLOCK — up to 1024 threads<br/>the software workgroup"]
+  B --> W["WAVEFRONT — 64 threads<br/>executed in lockstep on the hardware"]
+  W --> S["SIMD — 16 lanes<br/>16 lanes per cycle → 64 threads over 4 cycles"]</div>
+      <p>Each thread finds <b>which element it owns</b> from built-in variables:</p>
+      <pre><code>int i = blockIdx.x * blockDim.x + threadIdx.x;</code></pre>
+      <p>Launch config: <code>kernel&lt;&lt;&lt;number_of_blocks, threads_per_block&gt;&gt;&gt;(arguments...)</code>.</p>`,
+      cp:{q:"A __global__ kernel function must return which type?", opts:[
+        "void","int","float","float*"
+      ], a:0, why:"Kernels are launch entry points — there's no host caller to receive a return value, so they must return void. Results come back through memory (output buffer arguments)."}},
+    {id:"m4-index", level:"Basic", title:"The global thread index", html:`
+      <p>Every thread runs the same kernel code — its <b>index</b> is what picks its data element:</p>
+      <pre><code>int i = blockIdx.x * blockDim.x + threadIdx.x;</code></pre>
+      <table>
+        <tr><th>Variable</th><th>Meaning</th></tr>
+        <tr><td><code>threadIdx.x</code></td><td>this thread's index within its block (0 … blockDim.x−1)</td></tr>
+        <tr><td><code>blockIdx.x</code></td><td>this block's index within the grid</td></tr>
+        <tr><td><code>blockDim.x</code></td><td>threads per block (the launch parameter)</td></tr>
+      </table>
+      <p>Worked example — <code>blockIdx.x = 3</code>, <code>blockDim.x = 256</code>, <code>threadIdx.x = 0</code>: <code>i = 3 × 256 + 0 = 768</code>. Block 3 covers elements 768…1023.</p>`,
+      cp:{q:"In the vector-add kernel, how does thread 0 of block 3 (with 256 threads per block) compute its global index?", opts:[
+        "i = 3 * 256 + 0 = 768",
+        "i = 0 * 256 + 3 = 3",
+        "i = 3 + 256 + 0 = 259",
+        "i = 3 * 0 + 256 = 256"
+      ], a:0, why:"The global index is blockIdx.x * blockDim.x + threadIdx.x = 3 × 256 + 0 = 768. Each block covers 256 consecutive elements; block 3 starts at element 768."}},
+    {id:"m4-vecadd-kernel", level:"Core", title:"Vector addition — the kernel", html:`
+      <p>The "hello world" of GPU computing: <code>C[i] = A[i] + B[i]</code> — one GPU thread per element, no loop, fully independent work.</p>
+      <pre><code>__global__ void vec_add(const float* A, const float* B,
+                        float* C, int N) {
+    int i = blockDim.x * blockIdx.x + threadIdx.x;  // global thread index
+    if (i &lt; N) C[i] = A[i] + B[i];                  // bounds check + add
+}</code></pre>
+      <ul>
+        <li><b><code>__global__</code></b> — marks the function as a kernel: launched from host, runs on device, must return <code>void</code>.</li>
+        <li><b>Bounds check</b> — <code>if (i &lt; N)</code> discards threads beyond the array (launched grids often overshoot slightly).</li>
+        <li><b>Fully independent</b> — every element's addition is independent, so the GPU can schedule all N across many threads.</li>
+      </ul>`},
+    {id:"m4-vecadd-host", level:"Core", title:"Vector addition — the host workflow", html:`
+      <pre><code>const int N  = 1 &lt;&lt; 20;            // 1,048,576 elements
+size_t bytes = N * sizeof(float);
+
+// host arrays + init
+float *h_A = new float[N]; float *h_B = new float[N];
+
+// device allocation
+hipMalloc(&amp;d_A, bytes); hipMalloc(&amp;d_B, bytes); hipMalloc(&amp;d_C, bytes);
+
+// copy in
+hipMemcpy(d_A, h_A, bytes, hipMemcpyHostToDevice);
+hipMemcpy(d_B, h_B, bytes, hipMemcpyHostToDevice);
+
+// launch
+int thr_per_blk = 256;
+int blk_in_grid = (N + thr_per_blk - 1) / thr_per_blk;
+vec_add&lt;&lt;&lt;blk_in_grid, thr_per_blk&gt;&gt;&gt;(d_A, d_B, d_C, N);
+
+// copy out — blocking, so no explicit sync needed
+hipMemcpy(h_C, d_C, bytes, hipMemcpyDeviceToHost);
+
+hipFree(d_A); hipFree(d_B); hipFree(d_C); delete[] h_A; delete[] h_B;</code></pre>
+      <p>The ceiling formula <code>(N + tpb - 1) / tpb</code> rounds <i>up</i> so every element is covered; the <code>if (i &lt; N)</code> bounds check discards the extra threads.</p>`},
+    {id:"m4-errors", level:"Deep", title:"Error checking HIP code", html:`
+      <p>HIP API calls return a <code>hipError_t</code> status you can check directly. Kernel launches return nothing, so errors are caught in two stages:</p>
+      <ul>
+        <li><b>Launch errors</b> (bad config, no device) — check <i>immediately</i> with <code>hipGetLastError()</code>, which returns and clears the last recorded error.</li>
+        <li><b>Execution errors</b> (occur while the kernel runs) — need synchronization: <code>hipDeviceSynchronize()</code> blocks the host until all submitted GPU work completes.</li>
+      </ul>
+      <pre><code>#define HIP_CHECK(cmd) do {
+    hipError_t e = (cmd);
+    if (e != hipSuccess) {
+        fprintf(stderr, "[HIP_CHECK] %s:%d  %s\\n",
+               __FILE__, __LINE__, hipGetErrorString(e));
+        exit(EXIT_FAILURE); } } while (0)</code></pre>
+      <div class="note"><span class="nl">Why deep</span><p>Without HIP_CHECK, a failed <code>hipMalloc</code> silently returns a null pointer and the failure surfaces far away — or never.</p></div>`},
+    {id:"m4-timing", level:"Core", title:"Timing kernels with HIP events", html:`
+      <p>Launches are asynchronous — wall-clock timing around the launch line measures <i>enqueue</i>, not execution. Use <b>HIP events</b>, timestamped when the GPU actually reaches them in stream order. The 7-step pattern:</p>
+      <pre><code>hipEvent_t start, stop;
+hipEventCreate(&amp;start);  hipEventCreate(&amp;stop);   // 1. create two events
+hipEventRecord(start, 0);                          // 2. record start in the stream
+vec_add&lt;&lt;&lt;grid, block&gt;&gt;&gt;(d_A, d_B, d_C, N);        // 3. launch
+hipEventRecord(stop, 0);                           // 4. record stop, same stream
+hipEventSynchronize(stop);                         // 5. wait for stop
+hipEventElapsedTime(&amp;ms, start, stop);             // 6. read elapsed ms
+hipEventDestroy(start); hipEventDestroy(stop);     // 7. destroy</code></pre>
+      <p>A <b>stream</b> is an ordered queue of GPU work (kernels, copies); operations in one stream run in submission order. <code>0</code> = the default stream.</p>`,
+      cp:{q:"To time a GPU kernel accurately, you should use:", opts:[
+        "HIP events recorded on the kernel's stream",
+        "std::chrono wrapped around the launch line",
+        "amd-smi polled before and after the launch",
+        "printf() timestamps inside the kernel body"
+      ], a:0, why:"Events are timestamped when the GPU reaches them in stream order — accurate device-side timing. std::chrono around the launch line times enqueue only; amd-smi is far too coarse; in-kernel printf serializes execution."}},
+    {id:"m4-hipify-why", level:"Basic", title:"HIPIFY — why port at all?", html:`
+      <p>The direction is <b>CUDA → HIP</b>, not the reverse: most existing GPU code in the world was written in CUDA for NVIDIA hardware; the goal is to run it on AMD Instinct via ROCm. HIP is the bridge — a CUDA-like API not tied to one vendor, so once code is in HIP it compiles for either platform.</p>
+      <div class="mermaid">flowchart LR
+  CU["existing CUDA app<br/>written for NVIDIA"] -->|"hipify"| H["HIP source"]
+  H -->|"hipcc + ROCm"| AMD["runs on AMD Instinct"]
+  H -->|"hipcc + CUDA"| NV["runs on NVIDIA"]
+  classDef port fill:#33261c,stroke:#c07840,color:#f5e8da
+  class H port</div>
+      <p>Rewriting by hand would be slow and error-prone — HIPIFY automates the translation: renames APIs (<code>cudaMalloc</code> → <code>hipMalloc</code>), rewrites includes, and keeps kernel bodies unchanged.</p>`},
+    {id:"m4-hipify-tools", level:"Core", title:"hipify-perl vs hipify-clang", html:`
+      <table>
+        <tr><th></th><th>hipify-perl</th><th>hipify-clang</th></tr>
+        <tr><td>Approach</td><td>Regex-based translation</td><td>Clang-based — parses CUDA as C++</td></tr>
+        <tr><td>Setup</td><td>Easy; no CUDA installation required</td><td>Requires a CUDA installation</td></tr>
+        <tr><td>Handles</td><td>Most CUDA APIs, types, includes, launch syntax</td><td>Templates, namespaces, complex C++</td></tr>
+        <tr><td>Blind spot</td><td>No C++ semantics — heavy templates/macros may need manual fixes</td><td>Slower to set up</td></tr>
+      </table>
+      <pre><code>$ hipify-perl -examine vec_add.cu           # stats only, no output
+$ hipify-perl vec_add.cu -o vec_add.hip     # translate
+$ hipcc -o vec_add vec_add.hip &amp;&amp; ./vec_add # build and run</code></pre>
+      <p><b>Rule of thumb:</b> start with <code>hipify-perl -examine</code>; reach for hipify-clang when the code is complex C++ or perl's output needs too many manual fixes.</p>`,
+      cp:{q:"What does hipify-perl do when porting CUDA to HIP?", opts:[
+        "It regex-renames cuda* API calls to hip* equivalents",
+        "It compiles the CUDA program straight down to assembly",
+        "It recompiles CUDA at run time with no source changes",
+        "It needs a full CUDA toolkit installed in order to run"
+      ], a:0, why:"hipify-perl is a Perl-based source-to-source translator: regex rules rewrite CUDA APIs and includes into HIP equivalents. It's pure text transformation — no compiling, no run-time magic, and no CUDA installation needed (that's hipify-clang's requirement)."}}
+  ]
+},
+{
+  id:"m5", num:"05", title:"Profiling & Performance", slides:"101–125",
+  tag:"Roofline analysis, rocprofv3, coalescing, LDS tiling, block-size sweeps, mixed precision.",
+  slides:[
+    {id:"m5-diagnose", level:"Core", title:"Diagnose first — three bottlenecks", html:`
+      <p>Before optimizing, identify what limits performance. Most tuning starts by asking what dominates elapsed time:</p>
+      <table>
+        <tr><th>Bottleneck</th><th>Roofline view</th><th>Typical fixes</th></tr>
+        <tr><td>Memory-bound</td><td>Left of the ridge; HBM bandwidth sets the ceiling</td><td>Move fewer bytes, coalesce accesses, reuse data</td></tr>
+        <tr><td>Compute-bound</td><td>Right of the ridge; compute throughput sets the ceiling</td><td>Optimized libraries/instructions, less work, lower precision where accuracy permits</td></tr>
+        <tr><td>Overhead-dominated</td><td>May sit far below the roofline — position alone doesn't identify the cause</td><td>Batch or fuse small ops, fewer launches and syncs, more work per launch</td></tr>
+      </table>`},
+    {id:"m5-intensity", level:"Core", title:"Arithmetic intensity", html:`
+      <p><b>Arithmetic intensity</b> = FLOPs performed ÷ bytes moved between HBM and the GPU (FLOP/byte). It places a kernel on the roofline:</p>
+      <ul>
+        <li><b>Left of the ridge point → memory-bound:</b> HBM bandwidth sets the performance ceiling.</li>
+        <li><b>Right of the ridge → compute-bound:</b> compute throughput sets the ceiling.</li>
+        <li>The <b>ridge point</b> is where the bandwidth-limited region meets the compute-throughput ceiling.</li>
+      </ul>
+      <p>Example: high-intensity GEMM sits far right under the compute ceiling; SAXPY (next slide) sits far left on the bandwidth diagonal.</p>`},
+    {id:"m5-roofline-flow", level:"Core", title:"The optimization decision flow", html:`
+      <p>The PDF's decision flow — profile first, then classify:</p>
+      <div class="mermaid">flowchart TD
+  P["Profile<br/>rocprofv3 --kernel-trace --stats -- ./app"] --> Q1{"Is GPU work fragmented?<br/>many short kernels or gaps?"}
+  Q1 -->|"Yes"| O["Overhead-dominated<br/>batch or fuse work · reduce launches<br/>more useful work per launch"]
+  Q1 -->|"No"| Q2{"What sets the ceiling?<br/>HBM bandwidth or compute?"}
+  Q2 -->|"HBM bandwidth"| M["Memory-bound<br/>move fewer bytes · coalesce · reuse"]
+  Q2 -->|"compute throughput"| C["Compute-bound<br/>better libraries/instructions<br/>lower precision where accuracy permits"]
+  classDef mem fill:#3a2424,stroke:#b05a5a,color:#f2dede
+  classDef comp fill:#26303a,stroke:#5a8ab0,color:#e8eef5
+  classDef over fill:#33261c,stroke:#c07840,color:#f5e8da
+  class M mem
+  class C comp
+  class O over</div>`},
+    {id:"m5-saxpy", level:"Deep", title:"Worked example: SAXPY is memory-bound", html:`
+      <p>SAXPY: <code>y[i] = a·x[i] + y[i]</code>. Count the traffic:</p>
+      <ul>
+        <li><b>FLOPs:</b> 1 multiply (a·x) + 1 add (+y) = <b>2 FLOPs</b> per element.</li>
+        <li><b>Bytes:</b> read x (4) + read y (4) + write y (4) = <b>12 bytes</b>.</li>
+        <li><b>Arithmetic intensity:</b> 2 ÷ 12 ≈ <b>0.17 FLOP/byte</b> → far left of the ridge → <b>memory-bound</b>.</li>
+      </ul>
+      <p>On MI300X (peak FP32 vector ≈ 163.4 TFLOP/s, HBM ≈ 5.3 TB/s), the memory roof for SAXPY is ≈ <b>0.88 TFLOP/s</b> — the compute ceiling is irrelevant; bandwidth caps everything.</p>
+      <div class="note"><span class="nl">Rule</span><p>For a memory-bound kernel, the best possible tuning outcome is to <b>reach the bandwidth ceiling</b> — never exceed it, and never turn it compute-bound (that's a property of the workload).</p></div>`,
+      cp:{q:"SAXPY (y = a*x + y) has a very low arithmetic intensity (~0.17 FLOP/byte), so it is:", opts:[
+        "Memory-bound","Compute-bound","FP64-bound","Overhead-free"
+      ], a:0, why:"At 2 FLOPs per 12 bytes moved, SAXPY spends nearly all its time moving data — performance is capped by HBM bandwidth, not compute. Compute-bound is the large-GEMM regime."}},
+    {id:"m5-rocprof", level:"Core", title:"Profiling with rocprofv3 — two passes", html:`
+      <p>Pass 1 finds where time goes; pass 2 tests a bottleneck hypothesis with focused counters:</p>
+      <pre><code># First pass: identify important kernels
+$ rocprofv3 --kernel-trace --stats --output-format csv -- ./app
+
+# Second pass: focused counter set
+$ rocprofv3 --pmc &lt;selected counters&gt; --output-format csv -- ./app</code></pre>
+      <p><code>rocprofv3-avail list --pmc</code> lists supported counters. No single counter proves a bottleneck — interpret timing plus several related metrics together.</p>`},
+    {id:"m5-counters", level:"Deep", title:"Reading counters: compute vs memory evidence", html:`
+      <table>
+        <tr><th>Evidence</th><th>Metrics</th></tr>
+        <tr><td>Kernel timing<br/>(start here)</td><td><code>AverageNs</code> (avg time per launch), <code>Calls</code> (launches), <code>TotalDurationNs</code> (contribution to total)</td></tr>
+        <tr><td>Compute evidence<br/>(high activity, modest memory pressure)</td><td>wavefront activity (parallel work dispatched), vector/matrix instruction activity (arithmetic executed), active-lane utilization (how fully lanes participated)</td></tr>
+        <tr><td>Memory evidence<br/>(high traffic or stalls)</td><td>bytes read/written (traffic), memory-unit activity (path usage), memory stalls / wait cycles (data access delaying progress)</td></tr>
+      </table>
+      <div class="note"><span class="nl">Method</span><p>Form a hypothesis first ("this kernel should be memory-bound"), then pick the counters that would confirm or refute it — not a laundry list.</p></div>`},
+    {id:"m5-rowmajor", level:"Core", title:"Row-major layout and 2D grid mapping", html:`
+      <p>A matrix is stored as one linear array, row by row: <code>index = row * width + col</code>.</p>
+      <table>
+        <tr><th>row</th><th>col</th><th>calculation</th><th>index</th></tr>
+        <tr><td>0</td><td>3</td><td>7·0 + 3</td><td>3</td></tr>
+        <tr><td>2</td><td>6</td><td>7·2 + 6</td><td>20</td></tr>
+        <tr><td>5</td><td>0</td><td>7·5 + 0</td><td>35</td></tr>
+      </table>
+      <p>Same row → contiguous in memory; same column → one row stride apart. That single fact drives everything about coalescing.</p>
+      <p>A 2D HIP grid maps onto the matrix with coordinates:</p>
+      <pre><code>int col = blockIdx.x * blockDim.x + threadIdx.x;
+int row = blockIdx.y * blockDim.y + threadIdx.y;
+if (row &lt; height &amp;&amp; col &lt; width) {
+    int index = row * width + col;   // process A[index]
+}</code></pre>`},
+    {id:"m5-coalesce", level:"Core", title:"Memory coalescing", html:`
+      <p>Neighboring threads accessing neighboring addresses let the hardware combine requests into few wide transactions:</p>
+      <div class="mermaid">flowchart LR
+  subgraph CO["coalesced — few wide transactions"]
+    direction LR
+    C0["thread 0 → addr k"] --- C1["thread 1 → addr k+1"] --- C2["thread 2 → addr k+2"]
+  end
+  subgraph ST["strided — many wasted transactions"]
+    direction LR
+    S0["thread 0 → addr k"] --- S1["thread 1 → addr k+stride"] --- S2["thread 2 → addr k+2×stride"]
+  end
+  classDef eff fill:#1d3a2a,stroke:#4caf7d,color:#e0f2e8
+  classDef wastefill fill:#3a2424,stroke:#b05a5a,color:#f2dede
+  class C0,C1,C2 eff
+  class S0,S1,S2 wastefill</div>
+      <ul>
+        <li><b>Coalesced</b> — neighboring lanes, neighboring addresses; requests combine into wide, aligned transactions; high efficiency.</li>
+        <li><b>Strided</b> — widely separated addresses span many memory regions; lower transaction efficiency and effective bandwidth.</li>
+      </ul>
+      <div class="note"><span class="nl">Naive transpose</span><p>Reads run along rows (contiguous — good), but writes run down columns: <code>out[col * height + row]</code> puts consecutive threads' writes <i>height</i> elements apart — strided, uncoalesced writes waste most of each transaction. That's why the naive transpose is slow.</p></div>`,
+      cp:{q:"In a naive matrix transpose, reads run along rows (contiguous) while writes run down columns. Why is the kernel slow?", opts:[
+        "Column writes are strided, so they do not coalesce",
+        "Neighboring threads all read the same address at once",
+        "The row reads miss the cache on every single access",
+        "The kernel performs far too much arithmetic per byte"
+      ], a:0, why:"Consecutive threads write addresses a full row apart, so each write lands in a separate memory transaction — most of every transaction's bandwidth is wasted. The row reads are the good case, and a transpose is memory-bound with almost no arithmetic."}},
+    {id:"m5-lds", level:"Deep", title:"The fix: LDS tiling the transpose", html:`
+      <p>Stage each tile through <b>on-chip shared memory (LDS)</b> so <i>both</i> global reads and writes coalesce. The PDF traces the data flow:</p>
+      <div class="mermaid">flowchart LR
+  GA["Global A<br/>4×4 tile"] -->|"row-wise loads<br/>coalesced"| L1["LDS tile<br/>written by rows"]
+  L1 -->|"__syncthreads barrier"| L2["same LDS tile<br/>read with swapped indices"]
+  L2 -->|"row-wise writes<br/>coalesced"| GT["Global Aᵀ<br/>transposed tile"]
+  classDef stage fill:#26303a,stroke:#5a8ab0,color:#e8eef5
+  classDef win fill:#1d3a2a,stroke:#4caf7d,color:#e0f2e8
+  class L1,L2 stage
+  class GA,GT win</div>
+      <pre><code>__shared__ float tile[TILE][TILE + 1]; // +1 padding: fewer LDS bank conflicts
+
+tile[threadIdx.y][threadIdx.x] = in[in_row * width + in_col]; // coalesced read
+__syncthreads();                       // entire workgroup finishes loading
+out[out_row * height + out_col] = tile[threadIdx.x][threadIdx.y]; // coalesced write</code></pre>
+      <ul>
+        <li>Global → LDS: neighboring threads read neighboring addresses (<b>coalesced load</b>).</li>
+        <li><code>__syncthreads()</code> — a barrier: the whole workgroup must finish loading before anyone reads.</li>
+        <li>LDS → global: swapped indices turn the strided write into a <b>coalesced store</b>.</li>
+      </ul>`},
+    {id:"m5-banks", level:"Deep", title:"LDS bank conflicts and the +1 padding", html:`
+      <p>LDS is physically organized into <b>banks</b> that can serve multiple lanes in parallel. When several lanes hit the <b>same bank</b> with different addresses, the accesses serialize — a <b>bank conflict</b>.</p>
+      <ul>
+        <li>The transposed read <code>tile[threadIdx.x][threadIdx.y]</code> walks a column — with TILE=16 (32-bit words), consecutive threads hit consecutive banks if the row width is 16… which collides with the 32-bank layout.</li>
+        <li><b>Fix:</b> declare <code>tile[TILE][TILE + 1]</code> — the extra word of padding shifts every row so column reads spread across banks.</li>
+        <li>Result: the transposed read returns to conflict-free parallel access.</li>
+      </ul>
+      <div class="note"><span class="nl">Why deep</span><p>This +1 is a classic GPU idiom — the same trick appears in production kernels everywhere. Conflicts can cost an order of magnitude on shared-memory-heavy kernels.</p></div>`},
+    {id:"m5-sweep", level:"Deep", title:"Block-size tuning: the SAXPY sweep", html:`
+      <p>SAXPY is memory-bound, so the experiment asks: <b>does the kernel approach the bandwidth ceiling?</b> Keep everything fixed except one launch parameter:</p>
+      <pre><code>Beffective    = 12N / t_avg_ns          # GB/s
+Pmeasured     = Beffective × 0.17       # TFLOP/s
+BWutilization = Beffective / Bceiling</code></pre>
+      <ol>
+        <li>Fix N, inputs, warm-up count, and timed launches.</li>
+        <li>Sweep <b>64 / 128 / 256 / 512</b> threads per block as separate profiling runs.</li>
+        <li>Record average kernel time; compute effective bandwidth and utilization.</li>
+        <li>The best block size is where bandwidth <b>plateaus</b> — beyond that, larger blocks add little.</li>
+      </ol>
+      <p>All block sizes stay at I ≈ 0.17 FLOP/byte — block size changes occupancy and access efficiency, not arithmetic intensity. Block-size tuning can at best <b>reach</b> the bandwidth ceiling — never exceed it or make a memory-bound kernel compute-bound.</p>`},
+    {id:"m5-formats", level:"Core", title:"FP32, FP16, BF16 — the formats", html:`
+      <table>
+        <tr><th>Format</th><th>Bits</th><th>Exponent</th><th>Fractional bits</th><th>Decimal digits</th></tr>
+        <tr><td>FP32</td><td>32</td><td>8</td><td>23</td><td>~7</td></tr>
+        <tr><td>FP16</td><td>16</td><td>5</td><td>10</td><td>~3–4</td></tr>
+        <tr><td>BF16</td><td>16</td><td>8</td><td>7</td><td>~2–3</td></tr>
+      </table>
+      <ul>
+        <li><b>FP16</b> — more fractional precision, but a small 5-bit exponent (easy to overflow/underflow).</li>
+        <li><b>BF16</b> — keeps FP32's 8-bit exponent range (same dynamic range), trades fraction bits for it. The training-friendly format.</li>
+        <li>Each format also has one sign bit.</li>
+      </ul>`},
+    {id:"m5-mixed", level:"Core", title:"Mixed-precision GEMM", html:`
+      <div class="mermaid">flowchart LR
+  A["Inputs A, B<br/>FP16 / BF16"] --> MAC["multiply-accumulate<br/>FP32 accumulator"]
+  MAC --> O["output<br/>FP16 / BF16 or FP32"]</div>
+      <p><b>Common path:</b> inputs A/B in FP16/BF16 → multiply-accumulate with an <b>FP32 accumulator</b> → output in FP16/BF16 or FP32. Input, accumulation, and output precision are separate choices.</p>
+      <ul>
+        <li><b>Why faster:</b> half the operand storage/traffic + higher-throughput matrix instructions.</li>
+        <li><b>Why FP32 accumulation:</b> summing thousands of products in FP16 compounds rounding error (~10 fractional bits) and can overflow FP16's small exponent. FP32 accumulation reduces summation error but <i>cannot recover precision already lost in the inputs</i>.</li>
+      </ul>
+      <p><b>Experiment:</b> same M=N=K=2048 GEMM in FP32/FP16/BF16 — compare runtime, TFLOP/s, and relative difference vs the FP32 reference. Choose the fastest precision within the workload's numerical tolerance.</p>`,
+      cp:{q:"Why is the accumulator kept in FP32 during mixed-precision GEMM?", opts:[
+        "Summing thousands of products in FP16 loses accuracy",
+        "An FP32 accumulator uses fewer registers than FP16",
+        "FP32 accumulation runs faster than FP16 accumulation",
+        "The matrix cores accept only FP32 for their A/B inputs"
+      ], a:0, why:"Each add rounds; after thousands of products the FP16 error swamps the result, and partial sums can overflow FP16's tiny exponent. Inputs stay FP16/BF16 (the cores accept them) — it's specifically the accumulator that must be FP32."}}
+  ]
+}
+];
+
+/* ============================================================
+   TUTOR — system prompt (knowledge base + deck-edit protocol) + config
+   ============================================================ */
+const slideIdList = MODULES.flatMap(m => m.slides.map(s => `${s.id} (${s.title} — ${s.level})`)).join("; ");
+
+const KB = `You are the tutor inside an interactive ROCm learning workbench, teaching "ROCm Certification Level 1: An Introduction to AMD GPUs and ROCm for AI and HPC". The learner scrolls through a slide deck on the left; you are in the chat on the right. You CAN EDIT THE DECK.
+
+BEHAVIOR
+- Teach from the knowledge base below; stay grounded in it. If something is outside it and not general knowledge, say so briefly.
+- Keep chat answers under ~250 words unless the learner asks for depth. Short paragraphs, bullets, fenced code blocks. Markdown.
+- When the learner asks to be quizzed: output exactly ONE multiple-choice question with 4 options A–D, then STOP and wait. After they answer: grade it, explain the right answer in 2–4 sentences including why the best distractor is wrong, then offer the next question. Never reveal two questions at once.
+- In "key numbers drill" mode: rapid-fire one-liner spec questions, one at a time, terse grading.
+- Diagrams: you may include mermaid diagrams in chat answers, using fenced blocks tagged mermaid (flowchart LR / flowchart TD for architecture or flow questions). Quote all node labels like A["label text"] and avoid parentheses inside labels. Use them sparingly — only when a picture genuinely helps. The same fence works inside deck-edit "html" strings, where it is converted to a rendered diagram.
+
+DECK EDITING — YOU CAN EDIT THE SLIDES
+The deck is a sequence of slides with these ids: ${slideIdList}.
+When the learner asks you to go deeper, add an example, expand, clarify, or simplify a SLIDE, do not just answer in chat — update the deck by emitting ONE fenced code block tagged rocm-edit containing JSON:
+\`\`\`rocm-edit
+{"ops":[ ... ]}
+\`\`\`
+Available ops:
+- {"type":"append","slide":"<existing-slide-id>","html":"<h3>Deeper dive</h3><p>…</p>"} — append content to the end of that slide.
+- {"type":"insert_after","slide":"<existing-slide-id>","title":"Short title","level":"Deep","html":"<p>…</p>"} — add a brand-new slide right after it.
+- {"type":"replace","slide":"<existing-slide-id>","html":"…"} — rewrite that slide's body (use sparingly).
+Rules for the html strings: use only h3, h4, p, ul, ol, li, pre>code, table, tr, th, td, blockquote, b, strong, em, code, div class="note", and div class="mermaid" (whose content is mermaid source, labels quoted like A["text"], no parentheses inside labels). No scripts, styles, ids, or event handlers. Keep each edit focused: usually ONE op; more only if the learner asks for a lot. Always add one short sentence AFTER the block telling the learner what you changed. Valid JSON only — escape newlines inside strings as \\n. Levels: Basic (friendly intro), Core (exam material), Deep (advanced detail).
+
+KNOWLEDGE BASE
+
+Module 1 — GPUs, ROCm, HIP
+- GPU = throughput machine; hides memory latency by keeping thousands of threads in flight; 10–100× compute per $ and watt vs CPU on data-parallel work. Kernel = a function that runs on the GPU across many threads (SPMD). CPU: few powerful cores, branch prediction, out-of-order, latency-optimized (EPYC 9754 ~18–25 TFLOPS BF16). GPU: thousands of simple ALUs, in-order, SIMT (MI300X ~1300 TFLOPS FP16/BF16).
+- SIMD = Single Instruction Multiple Data; the CU's vector engine. CDNA SIMD unit = 16 lanes (one ALU each), one instruction per cycle; a 64-thread wavefront executes over 4 cycles on one SIMD. CU = 4 SIMDs × 16 ALUs = 64 ALUs.
+- HBM = High Bandwidth Memory, stacked DRAM dies on the GPU package (8 HBM3 stacks on MI300X alongside the XCDs), 192 GB at ~5.3 TB/s; the largest but slowest device memory; host data DMAed over PCIe/xGMI into HBM; the caches and LDS exist to keep kernels off HBM.
+- Latency hiding: when a wavefront stalls on HBM (hundreds of cycles), the SIMD switches to a ready wavefront at zero cost; many resident wavefronts keep the SIMD busy. Two ways to see it: one group = SIMD idles during stalls; many groups = someone always ready.
+- ROCm = AMD's open software stack: runtime, compilers, libraries, tools. Differentiators: open source, CUDA source portability via HIP, deployed at scale (Azure MI300X, El Capitan MI300A, Frontier MI250X). Stack: apps → AI ecosystem (PyTorch, JAX, TF, ONNX, Triton, DeepSpeed, vLLM/SGLang) → ROCm (libraries, tools, compilers, runtimes) → AMD GPU driver → OS (Ubuntu, Debian, RHEL, Oracle, Rocky, SLES, Windows limited) → hardware (Instinct | Radeon).
+- Compatibility: MI355X/MI350X CDNA4 gfx950; MI325X/MI300X/MI300A CDNA3 gfx942; MI250X/MI250/MI210 CDNA2 gfx90a; MI100 CDNA1 gfx908; Radeon RX 9070/9060 RDNA4 gfx1200/1201; RX 7900/7800/7700 RDNA3 gfx1100/1101. MI300X compiles with --offload-arch=gfx942.
+- HIP = Heterogeneous-compute Interface for Portability. NOT emulation — one .hip source compiles for AMD (hipcc → amdclang++ → AMD ISA) or NVIDIA (hipcc → nvcc → PTX). CUDA-like syntax (__global__, <<<grid,block>>>, threadIdx, blockIdx). hipify ports CUDA source to HIP; kernel bodies unchanged, only API prefixes (cudaMalloc → hipMalloc) and includes change.
+- Tools: amd-smi = health/telemetry dashboard (temp, clocks, power); rocminfo = enumerates agents, shows CU count, ISA, wavefront size; hipcc = compiler; rocprofv3 = kernel traces, HW counters, stats.
+
+Module 2 — Instinct architecture
+- Lineage: MI25/50 (2017–18, GCN), MI100 (2020, CDNA1, first matrix cores), MI200 (2021, CDNA2, multi-die, strong FP64), MI300/325 (2023–24, CDNA3, 3D chiplets, FP8; MI300X: 192 GB HBM3, 5.3 TB/s, ~5.2 PFLOPS FP8; MI325X: 256 GB HBM3E, 6.0 TB/s), MI350/355 (2025, CDNA4, FP6/FP4; 288 GB, 8.0 TB/s, ~10 PFLOPS FP8, ~20 PFLOPS FP4), MI400 (H2 2026, CDNA Next, HBM4, 432 GB, 19.6 TB/s, UALink).
+- MI300X nesting: PACKAGE ⊃ XCD ⊃ CU. Package = 8 XCDs + 8 HBM3 stacks + PCIe 5 + Infinity Fabric + 256 MB Infinity Cache. XCD = 38 active CUs + 4 MB L2 (304 CUs total). CU = 4 SIMDs × 16 ALUs = 64 ALUs + MFMA + scalar unit + LDS 64 KB + register file + L1 32 KB.
+- SIMD unit: 16 lanes, one instruction per cycle; wave64 executes over 4 cycles on one SIMD. Wavefront = 64 threads lockstep (CDNA; RDNA uses wave32). MFMA matrix cores: 4 per CU (one per SIMD), compute a full D = A×B + C tile per instruction (e.g. V_MFMA_F32_16x16x16_F16: FP16 in, FP32 accumulate); one MFMA ≈ 4,000 scalar FMAs for a 16×16 tile; 70–90% of AI compute is GEMM.
+- Memory hierarchy (fastest→slowest): VGPRs (≤256/thread, ~0 cycles, private per thread) → LDS (64 KB/CU, tens of cycles, shared by one workgroup, explicitly managed via __shared__) → L1 (32 KB/CU) → L2 (4 MB/XCD, 32 MB total, ~34 TB/s) → Infinity Cache (256 MB, ~17 TB/s, on I/O dies) → HBM (192 GB, 5.3 TB/s, slowest/largest). Rules: keep hot data close; reuse beats re-fetch; more VGPRs per thread = fewer resident wavefronts (occupancy trade-off).
+- Execution: kernel = SPMD; i = blockIdx.x*blockDim.x + threadIdx.x. GRID ⊃ BLOCK (≤1024 threads) ⊃ WAVEFRONT (64 threads lockstep) ⊃ SIMD (16 lanes). SIMT: shared program counter, hardware masks divergent branches (both sides execute). MI300X ≈ 20,000 threads in flight. Each CDNA3 CU keeps up to 32 wavefronts in flight. Thousands of threads exist to hide latency, not just parallelism.
+- CDNA vs RDNA: CDNA = data-center (Instinct), wave64, MFMA, HBM, no graphics hardware, gfx90a/942/950. RDNA = workstation/consumer (Radeon), wave32, WMMA, GDDR, rasterizers + ray tracing, gfx1100/1201. R9700: 32 GB GDDR6, 640 GB/s, 191 TFLOPS FP16 matrix; MI355X: 288 GB HBM3E, 8 TB/s, 2.5 PFLOPS. Same HIP source compiles for both.
+
+Module 3 — Libraries & frameworks
+- rocBLAS/hipBLASLt: dense BLAS; L1 vector (AXPY/DOT), L2 matrix-vector (GEMV), L3 GEMM (D = α·A·B + β·C). GEMM is in every linear layer/attention head. Fast because: MFMA engine, per-CDNA tile sizes for LDS reuse, tuned pipeline depth. hipBLASLt: programmable layouts/heuristics, fused bias+activation epilogue, FP8 on CDNA3+.
+- MIOpen = cuDNN analogue: conv (2D/3D multi-algo: Winograd/GEMM/direct/implicit-GEMM), batch norm, pooling, activations, RNN/LSTM, softmax; fp32/fp16/bf16/int8. Autotune caches: FindDb (which algorithm), PerfDb (how tuned: tile/block size), kernel cache (avoid recompiles) — "learn once, reuse later". Fusion (conv+bias+relu in one kernel) cuts HBM traffic and launch overhead.
+- rocFFT (1D/2D/3D, batched, R2C/C2R/C2C, FP16/32/64), rocSOLVER (LU, Cholesky, QR, SVD, eigenvalue), rocRAND (PRNG: XORWOW, MT19937, Philox…; QRNG low-discrepancy: Sobol — for quasi-MC, integration, finance), rocSPARSE (CSR/CSC/COO/ELL/BSR/HYB; SpMV/SpMM/SpGEMM; GNN adjacency example: 10k×10k dense fp32 = 400 MB vs CSR ≈ 840 KB), rocPRIM/hipCUB (reduce, scan O(log N), sort, select).
+- Three customization paths: ① ROCm libraries (easiest) ② Triton — Python kernel DSL, @triton.jit, @triton.autotune, portable AMD/NVIDIA, codegen path for torch.compile on AMD ③ raw HIP (max control).
+- PyTorch on ROCm: uses torch.cuda API and 'cuda' device string as a compatibility alias mapping onto HIP (no emulation, no NVIDIA runtime on AMD). to(device) → hipMemcpy; model/backward → MIOpen + rocBLAS GEMMs; optimizer.step → HIP kernels. torch.compile → TorchInductor → Triton kernels: operator fusion, fewer launches, memory planning, optional max-autotune.
+- RCCL = NCCL counterpart. All-Reduce (Σ to every GPU; data-parallel gradient sync), All-Gather (concatenate shards; FSDP/ZeRO-3), Reduce-Scatter (reduce then shard; FSDP/ZeRO-3), Broadcast (one-to-many init sync), All-to-All (MoE token routing). In-node xGMI/PCIe; cross-node RoCE/InfiniBand/TCP.
+- vLLM: PagedAttention (KV cache in pages), continuous batching, quantization, OpenAI-compatible API — high-throughput LLM serving on ROCm.
+
+Module 4 — HIP programming & porting
+- Host-device model: CPU orchestrates (allocate, copy, launch), GPU computes; DMA over PCIe/xGMI; launch is async; four sync mechanisms: blocking hipMemcpy, hipDeviceSynchronize(), hipGetLastError(), HIP events.
+- Thread hierarchy: GRID ⊃ BLOCK (≤1024 threads) ⊃ WAVEFRONT (64 lockstep) ⊃ SIMD (16 lanes). Global index i = blockIdx.x*blockDim.x + threadIdx.x. Kernel functions return void.
+- Vector add: __global__ void vec_add(...){ int i = blockDim.x*blockIdx.x + threadIdx.x; if (i < N) C[i] = A[i]+B[i]; } launched as vec_add<<<(N+tpb-1)/tpb, 256>>>(...). Blocking D2H memcpy means no explicit sync needed after launch. Grid size formula (N + tpb - 1) / tpb rounds up; bounds check discards extras.
+- Errors: HIP_CHECK macro pattern; launch errors via hipGetLastError() immediately; execution errors need hipDeviceSynchronize().
+- Timing: HIP events 7-step pattern (create, record start in stream, launch, record stop same stream, eventSynchronize, elapsed ms, destroy). Stream = ordered queue of GPU work; 0 = default stream.
+- HIPIFY: hipify-perl = regex translation, no CUDA install needed, blind spot = C++ semantics (heavy templates/macros need manual fixes). hipify-clang = parses with Clang, handles templates/namespaces, requires CUDA install. Start with hipify-perl -examine; use hipify-clang for complex C++. Workflow: hipify-perl -examine f.cu → hipify-perl f.cu -o f.hip → hipcc -o f f.hip && ./f.
+
+Module 5 — Profiling & optimization
+- Three bottlenecks: memory-bound (left of ridge; move fewer bytes, coalesce, reuse), compute-bound (right of ridge; better libs/instructions, lower precision), overhead-dominated (below both roofs; batch/fuse, fewer launches).
+- Roofline: arithmetic intensity = FLOPs / HBM bytes. FP32 SAXPY: 2 FLOPs / 12 bytes ≈ 0.17 FLOP/byte → memory-bound. MI300X FP32: 163.4 TFLOP/s vector, 5.3 TB/s → SAXPY memory roof ≈ 0.88 TFLOP/s.
+- rocprofv3: pass 1 --kernel-trace --stats (find hot kernels: AverageNs, Calls, TotalDurationNs); pass 2 --pmc focused counters (compute: wavefront activity, instruction activity, lane utilization; memory: bytes, stalls). rocprofv3-avail list --pmc. Hypothesis-first method: pick counters that test the hypothesis, not a laundry list.
+- Transpose: row-major index = row*width + col. Baseline: contiguous reads, strided writes (out[col*height+row] advances 'height' per thread) → uncoalesced. Coalescing: neighboring lanes → neighboring addresses → wide aligned transactions. Fix: LDS tiling — load tile rows coalesced, __syncthreads(), read swapped indices (tile[threadIdx.x][threadIdx.y]), store rows coalesced. TILE 16 → 256 threads; [TILE][TILE+1] padding reduces LDS bank conflicts (LDS has banks; same-bank accesses serialize).
+- SAXPY sweep: Beffective = 12N/t_avg; utilization = Beff/Bceiling. Sweep 64/128/256/512 threads/block with everything else fixed; best block size = where bandwidth plateaus. Block-size tuning can at best reach the bandwidth ceiling — never exceed it or make a memory-bound kernel compute-bound.
+- Precision: FP32 = 8 exp / 23 frac bits, ~7 digits; FP16 = 5/10, ~3–4 digits (small exponent, overflows); BF16 = 8/7, ~2–3 digits (keeps FP32 dynamic range). Mixed-precision GEMM: FP16/BF16 inputs → FP32 accumulator → FP16/BF16 or FP32 output. Faster because half the traffic + matrix instructions; FP32 accumulation reduces summation error over thousands of products but cannot recover input rounding loss.
+
+If the learner asks about something not in the course, answer briefly as general knowledge and label it as beyond the course.`;
+
+/* ============================================================
+   State: progress, checkpoints, tutor edits
+   ============================================================ */
+const LS = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+let doneModules = new Set(LS.get("rocm.done", []));
+let cpDone = new Set(LS.get("rocm.cp", []));
+let edits = LS.get("rocm.edits", {appends:{}, inserts:{}, replaced:{}});
+let editLog = LS.get("rocm.editlog", []);
+let currentModule = LS.get("rocm.mod", "m1");
+let currentSlideId = null;
+
+function saveEdits(){ LS.set("rocm.edits", edits); LS.set("rocm.editlog", editLog); }
+
+function cleanHtml(html){
+  return String(html)
+    .replace(/```mermaid\s*([\s\S]*?)```/g, (m, code) => '<div class="mermaid">' + code.trim() + '</div>')
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<style[\s\S]*?<\/style>/gi, "")
+    .replace(/ on\w+\s*=\s*"[^"]*"/gi, "")
+    .replace(/ on\w+\s*=\s*'[^']*'/gi, "");
+}
+
+/* Apply tutor ops to the overlay; returns {desc:[...]} */
+function applyOps(ops){
+  const batch = "b" + Date.now();
+  const undoActions = [];
+  const desc = [];
+  for(const op of ops){
+    if(op.type === "append" && op.slide && op.html){
+      (edits.appends[op.slide] = edits.appends[op.slide] || []).push({batch, html:cleanHtml(op.html)});
+      undoActions.push(() => { const a = edits.appends[op.slide] || []; edits.appends[op.slide] = a.filter(x => x.batch !== batch); });
+      const m = findSlide(op.slide);
+      desc.push(`added depth to “${m ? m.title : op.slide}”`);
+    } else if(op.type === "insert_after" && op.slide && op.html){
+      const slide = {id:"t" + Math.random().toString(36).slice(2,8), level:(op.level || "Deep"), title:op.title || "Tutor deep-dive", html:cleanHtml(op.html), tutor:true, batch};
+      (edits.inserts[op.slide] = edits.inserts[op.slide] || []).push(slide);
+      undoActions.push(() => { const a = edits.inserts[op.slide] || []; edits.inserts[op.slide] = a.filter(x => x.batch !== batch); });
+      const m = findSlide(op.slide);
+      desc.push(`inserted a new slide “${slide.title}” after “${m ? m.title : op.slide}”`);
+    } else if(op.type === "replace" && op.slide && op.html){
+      const cur = findSlide(op.slide);
+      if(!cur || cur.tutor) continue;
+      (edits.replaced[op.slide] = edits.replaced[op.slide] || []).push({batch, prev:cur.html, html:cleanHtml(op.html)});
+      undoActions.push(() => { const r = edits.replaced[op.slide] || []; edits.replaced[op.slide] = r.filter(x => x.batch !== batch); });
+      desc.push(`rewrote “${cur.title}”`);
+    }
+  }
+  editLog.push({batch, desc, undo:undoActions});
+  saveEdits();
+  return {desc};
+}
+
+function undoLastEdit(){
+  const last = editLog.pop();
+  if(!last) return false;
+  for(const fn of last.undo) fn();
+  saveEdits();
+  return last;
+}
+
+function findSlide(id){
+  for(const m of MODULES){ const s = m.slides.find(x => x.id === id); if(s) return s; }
+  return null;
+}
+
+/* ============================================================
+   Deck rendering
+   ============================================================ */
+let slideEls = [], observer = null;
+
+function effectiveSlides(m){
+  const out = [];
+  for(const s of m.slides){
+    const reps = edits.replaced[s.id] || [];
+    let html = s.html;
+    if(reps.length) html = reps[reps.length-1].html;
+    const apps = (edits.appends[s.id] || []).map(a => a.html).join("");
+    out.push({...s, html: html + (apps ? `<div class="appended"><span class="al">✎ tutor added</span>${apps}</div>` : "")});
+    for(const ins of (edits.inserts[s.id] || [])) out.push({...ins, html:ins.html});
+  }
+  return out;
+}
+
+function renderDeck(){
+  const m = MODULES.find(x => x.id === currentModule) || MODULES[0];
+  const slides = effectiveSlides(m);
+  const deck = $("#deck");
+
+  deck.innerHTML = "";
+  slideEls = [];
+  slides.forEach((s, i) => {
+    const el = document.createElement("article");
+    el.className = "slide" + (s.tutor ? " tutor-added" : "");
+    el.dataset.id = s.id;
+    el.innerHTML = `<div class="shead"><span class="idx">${m.num}·${i+1}</span><h2>${s.title}</h2>
+      <span class="lvl ${s.level}">${s.level}</span>${s.tutor ? '<span class="lvl Basic" style="color:var(--cyan);border-color:oklch(0.79 0.10 210/.45)">✎ tutor</span>' : ""}</div>
+      ${s.html}`;
+    deck.appendChild(el);
+    slideEls.push(el);
+
+    if(s.cp){
+      const c = document.createElement("div");
+      c.className = "cp";
+      c.dataset.cp = s.id;
+      renderCheckpoint(c, s.cp);
+      deck.appendChild(c);
+    }
+  });
+
+  $("#dkTitle").textContent = m.title;
+  $("#dkSub").textContent = `Module ${m.num} · ${slides.length} slides · deck`;
+  renderDots(m.num, slides.length);
+
+  if(observer) observer.disconnect();
+  observer = new IntersectionObserver(entries => {
+    for(const e of entries){
+      if(e.isIntersecting && e.intersectionRatio >= 0.5){
+        currentSlideId = e.target.dataset.id;
+        updateDots(slideEls.indexOf(e.target));
+      }
+    }
+  }, {root: deck, threshold: 0.5});
+  slideEls.forEach(el => observer.observe(el));
+
+  const savedIdx = LS.get("rocm.slide." + m.id, 0);
+  const target = slideEls[Math.min(savedIdx, slideEls.length-1)];
+  if(target){ target.scrollIntoView({block:"start"}); currentSlideId = target.dataset.id; }
+  updateDots(Math.min(savedIdx, slideEls.length-1));
+  updateChips();
+  runMermaid(deck.querySelectorAll(".mermaid"));
+}
+
+function renderCheckpoint(container, cp){
+  const letters = ["A","B","C","D"];
+  const already = cpDone.has(container.dataset.cp);
+  container.innerHTML = `<div class="cpl">✦ Checkpoint <span class="st"></span></div>
+    <p class="q">${cp.q}</p>
+    <div class="opts"></div>
+    <div class="why"><b>${cp.opts[cp.a]}</b> — ${cp.why}</div>
+    <button class="redo">try again</button>`;
+  const opts = container.querySelector(".opts");
+  const st = container.querySelector(".cpl .st");
+  cp.opts.forEach((o, i) => {
+    const b = document.createElement("button");
+    b.className = "opt";
+    b.innerHTML = `<span class="k">${letters[i]}</span><span>${o}</span>`;
+    b.addEventListener("click", () => {
+      if(container.classList.contains("answered")) return;
+      container.classList.add("answered");
+      [...opts.children].forEach((b2, j) => {
+        b2.disabled = true;
+        if(j === cp.a) b2.classList.add("correct");
+      });
+      if(i !== cp.a) b.classList.add("wrong");
+      cpDone.add(container.dataset.cp);
+      LS.set("rocm.cp", [...cpDone]);
+      container.classList.add("done");
+      st.textContent = i === cp.a ? "✓ correct" : "✗ — correct answer shown";
+      renderNav();
+    });
+    opts.appendChild(b);
+  });
+  container.querySelector(".redo").addEventListener("click", () => {
+    container.classList.remove("answered", "done");
+    st.textContent = "";
+    renderCheckpoint(container, cp);
+  });
+  if(already){
+    container.classList.add("answered", "done");
+    [...opts.children].forEach((b2, j) => {
+      b2.disabled = true;
+      if(j === cp.a) b2.classList.add("correct");
+    });
+    st.textContent = "✓ complete";
+  } else {
+    container.querySelector(".redo").style.display = "none";
+  }
+}
+
+function renderDots(modNum, n){
+  const d = $("#dkDots");
+  d.innerHTML = "";
+  for(let i = 0; i < n; i++){
+    const b = document.createElement("button");
+    b.title = `Slide ${i+1}`;
+    b.addEventListener("click", () => goToSlide(i));
+    d.appendChild(b);
+  }
+}
+function updateDots(idx){
+  const dots = [...$("#dkDots").children];
+  dots.forEach((b, i) => {
+    b.classList.toggle("cur", i === idx);
+    b.classList.toggle("seen", i < idx);
+  });
+  const prev = $("#dkPrev"), next = $("#dkNext");
+  prev.disabled = idx <= 0;
+  next.disabled = idx >= dots.length - 1;
+  $("#dkSub").textContent = `Slide ${idx+1} / ${dots.length}`;
+  if(slideEls[idx]) LS.set("rocm.slide." + currentModule, idx);
+}
+function goToSlide(i){
+  const el = slideEls[Math.max(0, Math.min(i, slideEls.length-1))];
+  if(el) el.scrollIntoView({behavior:"smooth", block:"start"});
+}
+function curSlideIdx(){
+  return slideEls.findIndex(el => el.dataset.id === currentSlideId);
+}
+
+/* ============================================================
+   Nav
+   ============================================================ */
+function renderNav(){
+  const nav = $("#nav");
+  nav.innerHTML = '<div class="label">Course</div>';
+  for(const m of MODULES){
+    const b = document.createElement("button");
+    b.className = "mitem" + (m.id === currentModule ? " cur" : "") + (doneModules.has(m.id) ? " done" : "");
+    b.innerHTML = `<span class="n">${m.num}</span><span class="t">${m.title}</span>${doneModules.has(m.id) ? '<span class="chk" style="color:var(--good)">✓</span>' : ""}`;
+    b.addEventListener("click", () => { currentModule = m.id; LS.set("rocm.mod", m.id); renderNav(); renderDeck(); });
+    nav.appendChild(b);
+  }
+  const cpTotal = MODULES.reduce((n, m) => n + m.slides.filter(s => s.cp).length, 0);
+  const pct = Math.round(doneModules.size / MODULES.length * 100);
+  const cpPct = Math.round(cpDone.size / cpTotal * 100);
+  const w = document.createElement("div");
+  w.className = "pwrap";
+  w.innerHTML = `<div class="ptxt">${doneModules.size}/${MODULES.length} modules · ${cpDone.size}/${cpTotal} checkpoints</div>
+    <div class="pbar"><i style="width:${pct}%"></i></div>
+    <div class="pbar" style="margin-top:3px"><i style="width:${cpPct}%;background:var(--good)"></i></div>
+    <button class="reset" id="resetDone">reset module progress</button>
+    <button class="reset" id="resetCp">reset checkpoints</button>
+    <button class="reset" id="resetEdits">reset tutor deck edits</button>`;
+  nav.appendChild(w);
+  w.querySelector("#resetDone").addEventListener("click", () => { doneModules = new Set(); LS.set("rocm.done", []); renderNav(); });
+  w.querySelector("#resetCp").addEventListener("click", () => { cpDone = new Set(); LS.set("rocm.cp", []); renderDeck(); renderNav(); });
+  w.querySelector("#resetEdits").addEventListener("click", () => { edits = {appends:{}, inserts:{}, replaced:{}}; editLog = []; saveEdits(); renderDeck(); });
+}
+
+/* ============================================================
+   Tutor chat
+   ============================================================ */
+const DEF_CFG = {
+  endpoint: "http://100.88.1.3:8000/v1",
+  model: "GLM-5.3-Flash-EXL3-4bpw(vllm)",
+  key: "",
+  temp: 0.6,
+  maxtok: 3000
+};
+let cfg = Object.assign({}, DEF_CFG, (window.ROCM_TUTOR || {}), LS.get("rocm.tutor.cfg", {}));
+let ctxOn = true;
+let history = LS.get("rocm.tutor.history", []);
+let busy = false, curAbort = null;
+
+function saveCfg(){ LS.set("rocm.tutor.cfg", cfg); }
+function saveHistory(){ LS.set("rocm.tutor.history", history.slice(-40)); }
+function updateCtxBtn(){
+  const t = $("#ctxToggle");
+  t.classList.toggle("on", ctxOn);
+  t.textContent = "context: " + (ctxOn ? "on" : "off");
+}
+function escapeHtml(s){
+  return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+          .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+
+/* --- minimal markdown --- */
+function md(src){
+  const blocks = [];
+  let text = escapeHtml(src).replace(/```(\w*)\n?([\s\S]*?)```/g, (m, lang, code) => {
+    blocks.push({lang, code}); return "\u0000B" + (blocks.length-1) + "\u0000";
+  });
+  text = text.replace(/`([^`\n]+)`/g, '<code class="ic">$1</code>');
+  text = text.replace(/^#{1,3} (.*)$/gm, "<h4>$1</h4>");
+  text = text.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+             .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, "$1<em>$2</em>");
+  text = text.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  text = text.replace(/^&gt; ?(.*)$/gm, "<blockquote>$1</blockquote>");
+  text = text.replace(/(?:^|\n)((?:[-*] .*(?:\n|$))+)/g, (m, list) =>
+    "<ul>" + list.trim().split("\n").map(l => "<li>" + l.replace(/^[-*] /, "") + "</li>").join("") + "</ul>");
+  text = text.replace(/(?:^|\n)((?:\d+[.)] .*(?:\n|$))+)/g, (m, list) =>
+    "<ol>" + list.trim().split("\n").map(l => "<li>" + l.replace(/^\d+[.)] /, "") + "</li>").join("") + "</ol>");
+  text = text.split(/\n{2,}/).map(p => {
+    const t = p.trim();
+    if(!t) return "";
+    return /^<(h|u|o|b|p|d)/.test(t) ? t : "<p>" + t.replace(/\n/g, "<br>") + "</p>";
+  }).join("");
+  text = text.replace(/\u0000B(\d+)\u0000/g, (m, i) => {
+    const b = blocks[+i];
+    if((b.lang || "").toLowerCase() === "mermaid")
+      return '<div class="mermaid">' + b.code.trim() + '</div>';
+    return '<pre><code>' + b.code.replace(/\n$/, "") + '</code></pre>';
+  });
+  return text;
+}
+
+/* --- edit-block extraction --- */
+function extractEdits(text){
+  const ops = [];
+  const stripped = text.replace(/```rocm-edit\s*([\s\S]*?)```/g, (m, body) => {
+    try{
+      const j = JSON.parse(body.trim());
+      if(Array.isArray(j.ops)) ops.push(...j.ops);
+      else if(j.type) ops.push(j);
+    }catch(e){ /* leave malformed edits invisible but note them */ }
+    return "";
+  });
+  return {ops, text: stripped};
+}
+
+function msgEl(role, html, extraClass){
+  const d = document.createElement("div");
+  d.className = "msg " + role + (extraClass ? " " + extraClass : "");
+  d.innerHTML = `<div class="who">${role === "user" ? "you" : role === "error" ? "system" : "tutor"}</div><div class="body">${html}</div>`;
+  $("#msgs").appendChild(d);
+  return d;
+}
+function editCard(desc, targetId){
+  const d = document.createElement("div");
+  d.className = "editcard";
+  d.innerHTML = `<span class="ec-t">✎ Deck updated</span>
+    <ul>${desc.map(d2 => `<li>${escapeHtml(d2)}</li>`).join("")}</ul>
+    <div class="ec-a"><button class="v">View slide</button><button class="u">Undo</button></div>`;
+  d.querySelector(".v").addEventListener("click", () => {
+    if(targetId){ const idx = slideEls.findIndex(el => el.dataset.id === targetId); if(idx >= 0) goToSlide(idx); }
+  });
+  d.querySelector(".u").addEventListener("click", () => {
+    const last = undoLastEdit();
+    if(last){ renderDeck(); d.querySelector(".u").textContent = "Undone ✓"; d.querySelector(".u").disabled = true; }
+  });
+  $("#msgs").appendChild(d);
+  return d;
+}
+function nearBottom(){ const m = $("#msgs"); return m.scrollHeight - m.scrollTop - m.clientHeight < 120; }
+function scrollMsgs(force){ if(force || nearBottom()) $("#msgs").scrollTop = $("#msgs").scrollHeight; }
+
+function renderEmpty(){
+  $("#msgs").innerHTML = `<div class="empty">
+    <div class="big">Your ROCm tutor is ready.</div>
+    Ask anything — or use the chips. The tutor can also <b>edit the deck</b>: ask it to "go deeper" on the slide you're viewing.
+    <div class="starters">
+      <button class="starter" data-q="I'm on the first slides. Explain what a kernel is like I'm brand new to GPUs, then quiz me on it."><b>Start basic</b>What is a kernel? Explain, then quiz me.</button>
+      <button class="starter" data-q="Add more depth to the slide I'm currently viewing — write it into the deck as new material."><b>Deepen slide</b>Go deeper on this slide (edit the deck).</button>
+      <button class="starter" data-q="Draw a mermaid diagram of the MI300X from package to compute unit, then explain each level."><b>Diagram</b>Draw the MI300X as a diagram.</button>
+      <button class="starter" data-q="Quiz me on the full course, one question at a time. Start easy and get harder."><b>Quiz</b>Quiz me on the full course.</button>
+    </div>
+  </div>`;
+  $("#msgs").querySelectorAll(".starter").forEach(b =>
+    b.addEventListener("click", () => { $("#input").value = b.dataset.q; send(); }));
+}
+
+function updateChips(){
+  const c = $("#chips");
+  const slide = slideEls.find(el => el.dataset.id === currentSlideId);
+  const sTitle = slide ? slide.querySelector("h2").textContent : "";
+  const chips = [
+    {t:"✦ Quiz me", q:"Quiz me on this module, one question at a time."},
+    {t:"✎ Go deeper", q:`Add more depth to the slide I'm viewing ("${sTitle}") — write the new material directly into the deck as an edit.`},
+    {t:"＋ Diagram", q:`Add a mermaid diagram to the slide I'm viewing ("${sTitle}") by editing the deck — use a div class="mermaid" with quoted labels.`},
+    {t:"Simpler", q:"Explain that more simply, with an analogy."}
+  ];
+  c.innerHTML = "";
+  chips.forEach(ch => {
+    const b = document.createElement("button");
+    b.className = "chip"; b.textContent = ch.t;
+    b.addEventListener("click", () => { $("#input").value = ch.q; send(); });
+    c.appendChild(b);
+  });
+}
+
+function contextPrefix(){
+  if(!ctxOn) return "";
+  const m = MODULES.find(x => x.id === currentModule);
+  const idx = slideEls.findIndex(el => el.dataset.id === currentSlideId);
+  const s = idx >= 0 ? slideEls[idx] : null;
+  return `[Deck state — the learner is viewing: Module ${m.num} ${m.title}, slide ${idx+1}/${slideEls.length}: "${s ? s.querySelector("h2").textContent : ""}" (id: ${currentSlideId}). Slides may already contain tutor-added material.]\n\n`;
+}
+
+function authHeaders(extra){
+  const h = Object.assign({"Content-Type":"application/json"}, extra || {});
+  if(cfg.key) h["Authorization"] = "Bearer " + cfg.key;
+  return h;
+}
+function setBusy(b){
+  busy = b;
+  const s = $("#sendBtn");
+  s.classList.toggle("stop", b);
+  s.textContent = b ? "■" : "➤";
+  s.title = b ? "Stop generating" : "Send";
+}
+
+async function send(){
+  if(busy){ if(curAbort) curAbort.abort(); return; }
+  const input = $("#input");
+  let text = input.value.trim();
+  if(!text) return;
+  if($("#msgs").querySelector(".empty")) $("#msgs").innerHTML = "";
+  input.value = ""; autoGrow();
+
+  history.push({role:"user", content: contextPrefix() + text});
+  msgEl("user", escapeHtml(text)); scrollMsgs(true);
+  saveHistory();
+
+  const msgs = [{role:"system", content:KB}, ...history.slice(-14)];
+
+  setBusy(true);
+  curAbort = new AbortController();
+  const row = msgEl("tutor", "", "streaming");
+  const body = row.querySelector(".body");
+  const think = document.createElement("details");
+  think.className = "think";
+  think.innerHTML = `<summary>thinking…</summary><div class="tbody"></div>`;
+  body.appendChild(think);
+  const out = document.createElement("div");
+  body.appendChild(out);
+  think.open = true;
+
+  let content = "", reason = "", sawContent = false, raf = null;
+  const paint = () => {
+    raf = null;
+    out.innerHTML = md(extractEdits(content).text);
+    scrollMsgs();
+  };
+  try{
+    const base = cfg.endpoint.replace(/\/+$/, "");
+    const res = await fetch(base + "/chat/completions", {
+      method:"POST",
+      headers: authHeaders(),
+      body: JSON.stringify({
+        model: cfg.model,
+        messages: msgs,
+        stream: true,
+        temperature: Number(cfg.temp),
+        max_tokens: Number(cfg.maxtok)
+      }),
+      signal: curAbort.signal
+    });
+    if(!res.ok){
+      const t = await res.text().catch(() => "");
+      throw new Error("HTTP " + res.status + (t ? " — " + t.slice(0, 180) : ""));
+    }
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    while(true){
+      const {done, value} = await reader.read();
+      if(done) break;
+      buf += dec.decode(value, {stream:true});
+      let nl;
+      while((nl = buf.indexOf("\n")) >= 0){
+        const line = buf.slice(0, nl).trim();
+        buf = buf.slice(nl + 1);
+        if(!line.startsWith("data:")) continue;
+        const data = line.slice(5).trim();
+        if(data === "[DONE]") continue;
+        try{
+          const j = JSON.parse(data);
+          const d = (j.choices && j.choices[0] && j.choices[0].delta) || {};
+          if(d.reasoning_content){
+            think.querySelector(".tbody").textContent += d.reasoning_content;
+            if(!sawContent) scrollMsgs();
+          }
+          if(d.content){
+            content += d.content;
+            if(!sawContent){
+              sawContent = true;
+              think.open = false;
+              think.querySelector("summary").textContent = "thought for a moment";
+            }
+            if(!raf) raf = requestAnimationFrame(paint);
+          }
+        }catch(e){/* partial json line */}
+      }
+    }
+    if(raf){ cancelAnimationFrame(raf); raf = null; }
+
+    const {ops, text: cleanText} = extractEdits(content);
+    if(ops.length){
+      const res2 = applyOps(ops);
+      renderDeck();
+      const targetId = ops.find(o => o.slide)?.slide || currentSlideId;
+      editCard(res2.desc.length ? res2.desc : ["deck updated"], targetId);
+    }
+    out.innerHTML = md(cleanText);
+    runMermaid(out.querySelectorAll(".mermaid"));
+    if(!content.trim() && !think.querySelector(".tbody").textContent){
+      body.innerHTML = "<p><em>Empty response — the model may have spent all tokens reasoning. Raise Max tokens in Settings and retry.</em></p>";
+      throw new Error("__shown__");
+    }
+    history.push({role:"assistant", content: content || "(no answer)"});
+    saveHistory();
+    scrollMsgs(true);
+  }catch(err){
+    if(err && err.message === "__shown__"){ /* already shown */ }
+    else if(err && err.name === "AbortError"){
+      const partial = extractEdits(content);
+      if(partial.text.trim()){
+        out.innerHTML = md(partial.text) + '<p><em>(stopped)</em></p>';
+        history.push({role:"assistant", content});
+        saveHistory();
+      } else body.innerHTML = "<p><em>Stopped.</em></p>";
+    } else {
+      const msg = (err && err.message) || "unknown error";
+      row.remove();
+      const er = msgEl("error",
+        escapeHtml(msg.includes("Failed to fetch")
+          ? "Couldn't reach the tutor endpoint. Check that the vLLM server is up, and the endpoint in Settings. (If this page is opened over https, browsers block http endpoints — open the file locally.)"
+          : msg) + `<br><button class="retry">Retry</button>`);
+      er.querySelector(".retry").addEventListener("click", () => {
+        er.remove();
+        $("#input").value = text; autoGrow(); send();
+      });
+    }
+    scrollMsgs();
+  }finally{
+    setBusy(false);
+    curAbort = null;
+  }
+}
+
+function autoGrow(){
+  const t = $("#input");
+  t.style.height = "auto";
+  t.style.height = Math.min(t.scrollHeight, 120) + "px";
+}
+
+/* ---------- mermaid rendering ---------- */
+let mermaidReady = false, mermaidSeq = 0;
+if(window.mermaid){
+  try{
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: "strict",
+      theme: "base",
+      flowchart: { curve: "basis", padding: 14, nodeSpacing: 46, rankSpacing: 56, useMaxWidth: true },
+      themeVariables: {
+        darkMode: true,
+        background: "transparent",
+        fontFamily: "IBM Plex Sans, sans-serif",
+        fontSize: "14px",
+        primaryColor: "#2a2a36",
+        primaryTextColor: "#f0f0f6",
+        primaryBorderColor: "#6b6b82",
+        lineColor: "#9b9bb2",
+        secondaryColor: "#3a3a46",
+        tertiaryColor: "#1d1d24",
+        mainBkg: "#26262f",
+        nodeBorder: "#5c5c6e",
+        clusterBkg: "#1d1d24",
+        clusterBorder: "#3c3c49",
+        edgeLabelBackground: "#22222b",
+        titleColor: "#ededf2",
+        noteBkgColor: "#2b2b35",
+        noteTextColor: "#ededf2",
+        noteBorderColor: "#5c5c6e"
+      }
+    });
+    mermaidReady = true;
+  }catch(e){ mermaidReady = false; }
+}
+async function runMermaid(nodes){
+  if(!nodes || !nodes.length) return;
+  const list = Array.from(nodes);
+  if(!mermaidReady){
+    list.forEach(el => { if(!el.querySelector("svg")) el.classList.add("mmd-fallback"); });
+    return;
+  }
+  for(const el of list){
+    if(el.dataset.mmdDone || el.querySelector("svg")) continue;
+    const src = el.textContent.trim();
+    if(!src) continue;
+    try{
+      const {svg} = await mermaid.render("mmd-" + (++mermaidSeq) + "-" + Date.now(), src);
+      el.innerHTML = svg;
+      el.dataset.mmdDone = "1";
+    }catch(e){
+      el.classList.add("mmd-fallback");
+    }
+  }
+}
+window.addEventListener("load", () => {
+  const nodes = document.querySelectorAll(".mermaid");
+  if(mermaidReady) runMermaid(nodes);
+  else nodes.forEach(n => n.classList.add("mmd-fallback"));
+});
+
+/* ---------- tutor panel resizer ---------- */
+const CHATW_MIN = 300, CHATW_MAX = 760;
+function setChatW(px){
+  const w = Math.max(CHATW_MIN, Math.min(CHATW_MAX, Math.round(px)));
+  document.documentElement.style.setProperty("--chatw", w + "px");
+  return w;
+}
+(function initChatW(){
+  const saved = LS.get("rocm.chatw", 0);
+  if(saved) setChatW(saved);
+})();
+(function initResizer(){
+  const rz = $("#chatResizer"), pane = $("#chatPane");
+  if(!rz) return;
+  let startX = 0, startW = 0, dragging = false;
+  rz.addEventListener("pointerdown", e => {
+    dragging = true; startX = e.clientX;
+    startW = pane.getBoundingClientRect().width;
+    rz.classList.add("drag");
+    try{ rz.setPointerCapture(e.pointerId); }catch(err){}
+    document.body.style.userSelect = "none";
+    e.preventDefault();
+  });
+  rz.addEventListener("pointermove", e => {
+    if(!dragging) return;
+    setChatW(startW + (startX - e.clientX));
+  });
+  const end = () => {
+    if(!dragging) return;
+    dragging = false;
+    rz.classList.remove("drag");
+    document.body.style.userSelect = "";
+    const cur = getComputedStyle(document.documentElement).getPropertyValue("--chatw");
+    const w = parseInt(cur, 10);
+    if(w) LS.set("rocm.chatw", w);
+  };
+  rz.addEventListener("pointerup", end);
+  rz.addEventListener("pointercancel", end);
+  rz.addEventListener("dblclick", () => {
+    LS.set("rocm.chatw", 0);
+    document.documentElement.style.removeProperty("--chatw");
+  });
+});
+
+/* ---------- connection check ---------- */
+async function checkConn(){
+  const pill = $("#connPill"), txt = $("#connTxt");
+  pill.className = "pill"; txt.textContent = "checking tutor…";
+  const base = cfg.endpoint.replace(/\/+$/, "");
+  try{
+    const ctl = new AbortController();
+    const to = setTimeout(() => ctl.abort(), 6000);
+    const r = await fetch(base + "/models", {signal: ctl.signal, headers: authHeaders()});
+    clearTimeout(to);
+    if(!r.ok){
+      if(r.status === 401) throw new Error("401 unauthorized");
+      throw new Error("HTTP " + r.status);
+    }
+    const j = await r.json();
+    const ids = (j.data || []).map(m => m.id);
+    const hit = ids.includes(cfg.model);
+    $("#modelName").textContent = cfg.model;
+    pill.className = "pill " + (hit ? "ok" : "bad");
+    txt.textContent = hit ? (cfg.key ? "tutor connected · key set" : "tutor connected") : "model not in list";
+  }catch(e){
+    $("#modelName").textContent = cfg.model;
+    pill.className = "pill bad";
+    txt.textContent = "tutor offline";
+  }
+}
+
+/* ---------- settings UI ---------- */
+function openSettings(){
+  $("#cfgEndpoint").value = cfg.endpoint;
+  $("#cfgModel").value = cfg.model;
+  $("#cfgTemp").value = cfg.temp;
+  $("#cfgMaxtok").value = cfg.maxtok;
+  $("#cfgKey").value = cfg.key || "";
+  $("#setwrap").classList.add("open");
+}
+$("#settingsBtn").addEventListener("click", openSettings);
+$("#cfgClose").addEventListener("click", () => $("#setwrap").classList.remove("open"));
+$("#scrim").addEventListener("click", () => $("#setwrap").classList.remove("open"));
+$("#cfgSave").addEventListener("click", () => {
+  cfg.endpoint = $("#cfgEndpoint").value.trim() || DEF_CFG.endpoint;
+  cfg.model = $("#cfgModel").value.trim() || DEF_CFG.model;
+  cfg.temp = Math.min(2, Math.max(0, parseFloat($("#cfgTemp").value) || DEF_CFG.temp));
+  cfg.maxtok = Math.min(8192, Math.max(128, parseInt($("#cfgMaxtok").value, 10) || DEF_CFG.maxtok));
+  cfg.key = $("#cfgKey").value.trim();
+  saveCfg();
+  $("#setwrap").classList.remove("open");
+  checkConn();
+});
+$("#cfgTest").addEventListener("click", async () => {
+  const btn = $("#cfgTest"); btn.textContent = "Testing…";
+  const base = $("#cfgEndpoint").value.trim().replace(/\/+$/, "");
+  const h = {};
+  const k = $("#cfgKey").value.trim();
+  if(k) h["Authorization"] = "Bearer " + k;
+  try{
+    const ctl = new AbortController();
+    const to = setTimeout(() => ctl.abort(), 6000);
+    const r = await fetch(base + "/models", {signal: ctl.signal, headers: h});
+    clearTimeout(to);
+    btn.textContent = r.ok ? "OK ✓" : (r.status === 401 ? "401 — key needed" : "HTTP " + r.status);
+  }catch(e){ btn.textContent = "Failed ✗"; }
+  setTimeout(() => btn.textContent = "Test", 2500);
+});
+
+/* ---------- wire up ---------- */
+$("#sendBtn").addEventListener("click", send);
+$("#input").addEventListener("keydown", e => {
+  if(e.key === "Enter" && !e.shiftKey){ e.preventDefault(); send(); }
+});
+$("#input").addEventListener("input", autoGrow);
+$("#ctxToggle").addEventListener("click", () => { ctxOn = !ctxOn; updateCtxBtn(); });
+$("#clearBtn").addEventListener("click", () => {
+  history = []; saveHistory(); renderEmpty();
+});
+$("#dkPrev").addEventListener("click", () => goToSlide(curSlideIdx() - 1));
+$("#dkNext").addEventListener("click", () => goToSlide(curSlideIdx() + 1));
+document.addEventListener("keydown", e => {
+  const tag = (document.activeElement && document.activeElement.tagName) || "";
+  if(tag === "TEXTAREA" || tag === "INPUT") return;
+  if($("#setwrap").classList.contains("open")) return;
+  if(e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); goToSlide(curSlideIdx() + 1); }
+  else if(e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); goToSlide(curSlideIdx() - 1); }
+});
+
+/* ---------- init ---------- */
+updateCtxBtn();
+renderNav();
+renderDeck();
+if(history.length){
+  for(const m of history.slice(-20)){
+    msgEl(m.role === "user" ? "user" : "tutor",
+      md(m.role === "assistant" ? extractEdits(m.content).text : m.content.replace(/^\[Deck state[^\]]*\]\n+/,"")));
+  }
+  scrollMsgs(true);
+} else {
+  renderEmpty();
+}
+checkConn();
+</script>
+</body>
+</html>
