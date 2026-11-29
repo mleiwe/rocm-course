@@ -1222,13 +1222,7 @@ $ docker run --rm --group-add=video --device=/dev/kfd --device=/dev/dri \\
         <li><b>Asynchronous by default</b> — the kernel launch returns immediately; the CPU can queue more work while the GPU executes.</li>
         <li><b>Sync only where you ask</b> — four mechanisms: blocking <code>hipMemcpy</code>, <code>hipDeviceSynchronize()</code>, <code>hipGetLastError()</code>, HIP events.</li>
       </ul>
-      <div class="note"><span class="nl">Vocabulary</span><p>Host memory is <b>DRAM</b>, device memory is <b>HBM</b>. Convention: host pointers prefixed <code>h_</code>, device pointers <code>d_</code>.</p></div>`,
-      cp:{q:"A HIP kernel launch with <<<grid, block>>> is, with respect to the host:", opts:[
-        "Asynchronous; synchronize before reading its results",
-        "Blocking; the host waits until the kernel has finished",
-        "Asynchronous only if launched on a non-default stream",
-        "Blocking, and it copies the results back automatically"
-      ], a:0, why:"The launch enqueues the kernel on a stream and returns immediately. You must synchronize (hipDeviceSynchronize, hipStreamSynchronize, or an implicitly-synchronizing memcpy) before reading results. No copy happens automatically."}},
+      <div class="note"><span class="nl">Vocabulary</span><p>Host memory is <b>DRAM</b>, device memory is <b>HBM</b>. Convention: host pointers prefixed <code>h_</code>, device pointers <code>d_</code>. Kernel launch syntax (<code>&lt;&lt;&lt;grid, block&gt;&gt;&gt;</code>) is introduced two slides ahead.</p></div>`},
     {id:"m4-threads", level:"Basic", title:"Thread hierarchy: grid → block → wavefront", html:`
       <p>HIP organizes threads in a nesting that maps onto the hardware:</p>
       <div class="mermaid">flowchart TD
@@ -1293,7 +1287,14 @@ vec_add&lt;&lt;&lt;blk_in_grid, thr_per_blk&gt;&gt;&gt;(d_A, d_B, d_C, N);
 hipMemcpy(h_C, d_C, bytes, hipMemcpyDeviceToHost);
 
 hipFree(d_A); hipFree(d_B); hipFree(d_C); delete[] h_A; delete[] h_B;</code></pre>
-      <p>The ceiling formula <code>(N + tpb - 1) / tpb</code> rounds <i>up</i> so every element is covered; the <code>if (i &lt; N)</code> bounds check discards the extra threads.</p>`},
+      <p>The ceiling formula <code>(N + tpb - 1) / tpb</code> rounds <i>up</i> so every element is covered; the <code>if (i &lt; N)</code> bounds check discards the extra threads.</p>
+      <div class="note"><span class="nl">The launch is asynchronous</span><p><code>vec_add&lt;&lt;&lt;blk_in_grid, thr_per_blk&gt;&gt;&gt;(...)</code> enqueues the kernel on a stream and returns <b>immediately</b> — the CPU keeps executing while the GPU runs. No explicit sync is needed after the launch only because the D2H <code>hipMemcpy</code> that follows is a blocking call. To observe results you must synchronize (or use an implicitly-synchronizing memcpy) — and nothing is copied back automatically.</p></div>`,
+      cp:{q:"A HIP kernel launch with <<<grid, block>>> is, with respect to the host:", opts:[
+        "Asynchronous; synchronize before reading its results",
+        "Blocking; the host waits until the kernel has finished",
+        "Asynchronous only if launched on a non-default stream",
+        "Blocking, and it copies the results back automatically"
+      ], a:0, why:"The launch enqueues the kernel on a stream and returns immediately. You must synchronize (hipDeviceSynchronize, hipStreamSynchronize, or an implicitly-synchronizing memcpy) before reading results. No copy happens automatically."}},
     {id:"m4-errors", level:"Deep", title:"Error checking HIP code", html:`
       <p>HIP API calls return a <code>hipError_t</code> status you can check directly. Kernel launches return nothing, so errors are caught in two stages:</p>
       <ul>
