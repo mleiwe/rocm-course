@@ -1156,14 +1156,41 @@ const MODULES = [
         "All-Reduce","Broadcast","All-Gather","All-to-All"
       ], a:0, why:"All-Reduce combines (typically sums) all GPUs' buffers and delivers the identical full result to every GPU — the workhorse of gradient averaging. Broadcast/All-Gather move data without summing; All-to-All exchanges distinct chunks."}},
     {id:"m3-vllm", level:"Basic", title:"Serving LLMs: PyTorch and vLLM", html:`
-      <p><b>Direct PyTorch inference</b> — suits custom, general-purpose workflows: full control over preprocessing, logic, and outputs; simple deployment.</p>
-      <p><b>vLLM</b> — specialized LLM inference and serving engine on top of PyTorch:</p>
+      <h3>Two paths to inference on ROCm</h3>
+      <p><b>Direct PyTorch inference</b> — you write the loop: <code>model(inputs)</code> queues the library kernels (Module 3.11), you manage preprocessing, tokenization, and output handling yourself. Suits custom pipelines, non-LLM models, or research prototypes. Simple to deploy, but you leave throughput on the table.</p>
+      <p><b>vLLM</b> — a specialized LLM serving engine <i>built on PyTorch</i>: you bring a model, it brings the serving machinery.</p>
+      <div class="mermaid">flowchart LR
+  C["clients<br/>OpenAI-compatible API"] --> V["vLLM engine<br/>scheduler · PagedAttention · batching"]
+  V --> P["PyTorch<br/>model execution"]
+  P --> L["ROCm libraries<br/>rocBLAS/hipBLASLt GEMMs · MIOpen attention"]
+  L --> H["HIP runtime + driver"]
+  H --> G["MI300X<br/>CUs · MFMA · 192 GB HBM3"]
+  classDef engine fill:#33261c,stroke:#c07840,color:#f5e8da
+  class V engine</div>
+      <h3>Why vLLM serves more requests per GPU</h3>
       <ul>
-        <li><b>PagedAttention</b> — manages the KV cache in page-like blocks (less fragmentation).</li>
-        <li><b>Continuous batching</b> — dynamically batches active requests for throughput.</li>
-        <li><b>Quantization</b> — lower precision reduces memory use.</li>
-        <li><b>OpenAI-compatible API</b> — integrates with existing clients; official ROCm docker image.</li>
-      </ul>`}
+        <li><b>PagedAttention</b> — the KV cache (every generated token's keys/values, GBs per sequence) is managed in fixed-size page blocks instead of one contiguous per-sequence buffer. Little fragmentation, so HBM is packed with useful cache — more concurrent sequences fit in 192 GB.</li>
+        <li><b>Continuous batching</b> — instead of waiting for a whole batch to finish before starting new requests (static batching wastes GPU cycles on padding and stragglers), the scheduler inserts new requests the moment any sequence completes. The GPU stays saturated.</li>
+        <li><b>Quantization</b> — FP8/int8 weights halve or quarter the HBM footprint and feed the MFMA matrix cores' FP8 paths (CDNA 3+), fitting larger models or larger batches.</li>
+        <li><b>OpenAI-compatible API</b> — existing clients point at the endpoint unchanged; ships as the official ROCm docker image with the HIP/ROCm stack preinstalled.</li>
+      </ul>
+      <h3>How the stack lands on ROCm</h3>
+      <ul>
+        <li>vLLM calls <b>PyTorch</b> for model execution; PyTorch dispatches to <b>rocBLAS/hipBLASLt</b> (linear layers), MIOpen attention kernels, and Triton/HIP kernels — the same layering as training.</li>
+        <li>Memory: weights + KV cache live in <b>HBM</b>; PagedAttention is what keeps that HBM efficiently allocated.</li>
+        <li>Multi-GPU serving: tensor-parallel shards across GPUs with <b>RCCL</b> collectives (previous slide).</li>
+      </ul>
+      <pre><code># Official ROCm vLLM image — OpenAI-compatible server on MI300X
+$ docker pull vllm/vllm-openai-rocm:latest
+$ docker run --rm --group-add=video --device=/dev/kfd --device=/dev/dri \\
+    --ipc=host -p 8000:8000 -v /path/to/model:/model \\
+    vllm/vllm-openai-rocm:latest --model /model</code></pre>
+      <table>
+        <tr><th></th><th>Direct PyTorch</th><th>vLLM</th></tr>
+        <tr><td>Best for</td><td>Custom pipelines, research, non-LLM models</td><td>Supported LLMs at high concurrency</td></tr>
+        <tr><td>Control</td><td>Full — you write the loop</td><td>The engine schedules for you</td></tr>
+        <tr><td>Throughput</td><td>Naive serving; batching is on you</td><td>PagedAttention + continuous batching; large gains</td></tr>
+      </table>`}
   ]
 },
 {
@@ -1554,7 +1581,7 @@ Module 3 — Libraries & frameworks
 - Three customization paths: ① ROCm libraries (easiest) ② Triton — Python kernel DSL, @triton.jit, @triton.autotune, portable AMD/NVIDIA, codegen path for torch.compile on AMD ③ raw HIP (max control).
 - PyTorch on ROCm: uses torch.cuda API and 'cuda' device string as a compatibility alias mapping onto HIP (no emulation, no NVIDIA runtime on AMD). Step mapping: to(device) → hipMemcpy/hipMemcpyAsync (host DRAM → HBM DMA; the "copy in" step); optimizer.zero_grad() → HIP fill kernels; model(inputs) → a queue of async launches (rocBLAS/hipBLASLt GEMMs, MIOpen conv/batch-norm, custom HIP kernels); loss.item()/print(tensor) → forces device-to-host copy + sync (the "copy out"/blocking point — avoid per-iteration .item(), accumulate on device and sync once per epoch); loss.backward() → autograd replays the same kernels' backward passes into device buffers; optimizer.step() → HIP element-wise update kernels. Sync pattern carries over from raw HIP: async by default, sync only when reading values back. torch.compile → TorchInductor → Triton kernels: operator fusion, fewer launches, memory planning, optional max-autotune.
 - RCCL = NCCL counterpart. All-Reduce (ring/tree reduce of every GPU's buffer, result identical on all GPUs; single-GPU parallel = summing tensors locally then fanning the sum out; data-parallel gradient sync), All-Gather (each contributes a shard, all receive the concatenation; = collecting split slices; FSDP/ZeRO-3 parameter reassembly), Reduce-Scatter (reduce + shard: each keeps one reduced chunk; inverse of All-Gather; FSDP/ZeRO-3 gradient reduce+shard), Broadcast (one-to-many unchanged copy, like a fanned hipMemcpy; initial parameter sync), All-to-All (each sends a different chunk per destination; no local equivalent, an 8-way device transpose; MoE token routing). Compose: data-parallel step = gradients → All-Reduce → identical averaged grads everywhere → optimizer.step() runs identically. ZeRO-3/FSDP = All-Gather per layer + Reduce-Scatter on grads (one All-Reduce's data movement, split to save memory). Collectives run async on streams like HIP launches; in-node xGMI/PCIe, cross-node RoCE/InfiniBand/TCP; ring vs tree picked per message size and topology.
-- vLLM: PagedAttention (KV cache in pages), continuous batching, quantization, OpenAI-compatible API — high-throughput LLM serving on ROCm.
+- vLLM: specialized LLM serving engine built ON PyTorch (vLLM engine → PyTorch → rocBLAS/hipBLASLt GEMMs + MIOpen attention → HIP → MI300X; same layering as training). PagedAttention manages the KV cache in fixed-size page blocks instead of contiguous per-sequence buffers — little fragmentation, so HBM packs more concurrent sequences (KV cache is GBs per sequence). Continuous batching inserts new requests the moment any sequence completes instead of waiting for the whole batch (no padding/straggler waste). Quantization (FP8/int8) shrinks weights in HBM and feeds the MFMA FP8 paths on CDNA 3+. OpenAI-compatible API; official ROCm docker image (vllm/vllm-openai-rocm) with --device=/dev/kfd /dev/dri. Weights + KV cache live in HBM; multi-GPU serving shards tensor-parallel with RCCL collectives. Direct PyTorch inference: full control, custom pipelines/research, but naive throughput — batching is on you.
 
 Module 4 — HIP programming & porting
 - Host-device model: CPU orchestrates (allocate, copy, launch), GPU computes; DMA over PCIe/xGMI; launch is async; four sync mechanisms: blocking hipMemcpy, hipDeviceSynchronize(), hipGetLastError(), HIP events.
