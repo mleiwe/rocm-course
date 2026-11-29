@@ -856,7 +856,8 @@ const MODULES = [
         <li><b>Reuse beats re-fetch:</b> if a kernel reuses data, hold values in registers through tiling, stage shared data in LDS, or let the caches catch the rest — rather than re-fetching from HBM.</li>
         <li><b>Occupancy trade-off:</b> more VGPRs per thread means fewer resident wavefronts, which weakens latency hiding. The compiler balances these.</li>
         <li><b>Explicit vs managed:</b> registers and caches are managed for you; LDS is yours to allocate and synchronize (<code>__shared__</code> + <code>__syncthreads()</code>).</li>
-      </ul>`},
+      </ul>
+      <div class="note"><span class="nl">You'll meet this in Module 5</span><p>The naive transpose re-fetches from HBM on every column write — the LDS-tiled version stages the tile on-chip instead: same work, far less HBM traffic. Large tiled GEMMs sit far right on the roofline precisely because they reuse data from LDS instead of re-fetching.</p></div>`},
     {id:"m2-simt", level:"Core", title:"SIMT execution", html:`
       <p><b>SIMT — Single Instruction, Multiple Threads.</b> One instruction is issued to a 64-thread wavefront; all threads execute it at once, each on its own data, in its own registers.</p>
       <ul>
@@ -950,6 +951,22 @@ const MODULES = [
         <li>Tile sizes selected per CDNA generation to maximize <b>LDS reuse</b> and saturate the MFMA engines.</li>
         <li>Software pipeline depth tuned to hide memory latency behind compute.</li>
       </ul>`},
+    {id:"m3-blas-vs-solver", level:"Deep", title:"rocBLAS vs rocSOLVER — products vs recipes", html:`
+      <p>PCA, PLS, and least squares are full of matrix math — so why a separate library? Because <b>"multiply matrices"</b> and <b>"solve/decompose a matrix"</b> are different problems with different algorithms.</p>
+      <table>
+        <tr><th></th><th>rocBLAS</th><th>rocSOLVER</th></tr>
+        <tr><td>Role</td><td>Raw products</td><td>Factorizations &amp; solvers</td></tr>
+        <tr><td>Analogue</td><td>BLAS</td><td>LAPACK</td></tr>
+        <tr><td>Typical call</td><td>GEMM: <code>D = α·A·B + β·C</code></td><td>SVD, QR, LU, Cholesky, eigenvalues</td></tr>
+        <tr><td>Structure</td><td>One massively parallel kernel</td><td>Iterative, multi-step, sequential dependencies</td></tr>
+      </table>
+      <ul>
+        <li><b>PCA needs decomposition, not just products.</b> The core step is an SVD or eigendecomposition — iterative (QR iteration, divide-and-conquer); you can't express it as a single GEMM.</li>
+        <li><b>rocSOLVER is built on top of rocBLAS.</b> Its factorization steps call GEMM/GEMV internally for the bulk updates — you're using rocBLAS, indirectly.</li>
+        <li><b>API semantics matter.</b> You want to say "give me the SVD of X", not assemble your own eigensolver from GEMM calls. LAPACK parity also makes CPU porting one-to-one.</li>
+        <li><b>You could hand-roll PCA:</b> form XᵀX with rocBLAS, then call rocSOLVER for the eigen part anyway — showing exactly where each library's job ends.</li>
+      </ul>
+      <div class="note"><span class="nl">Analogy</span><p>rocBLAS is multiplication; rocSOLVER is the structured recipe that uses multiplication many times to factor a matrix.</p></div>`},
     {id:"m3-hipblaslt", level:"Deep", title:"hipBLASLt — programmable GEMM", html:`
       <p><b>hipBLASLt</b> is the GEMM-focused successor API on top of the same matrix engines:</p>
       <ul>
@@ -1223,7 +1240,7 @@ hipEventDestroy(start); hipEventDestroy(stop);     // 7. destroy</code></pre>
   H -->|"hipcc + CUDA"| NV["runs on NVIDIA"]
   classDef port fill:#33261c,stroke:#c07840,color:#f5e8da
   class H port</div>
-      <p>Rewriting by hand would be slow and error-prone — HIPIFY automates the translation: renames APIs (<code>cudaMalloc</code> → <code>hipMalloc</code>), rewrites includes, and keeps kernel bodies unchanged.</p>`},
+      <p><b>Real-world trigger:</b> you've inherited a 10,000-line CUDA repo that has to run on MI300X. Rewriting by hand would take weeks and introduce bugs; HIPIFY automates the translation — renames APIs (<code>cudaMalloc</code> → <code>hipMalloc</code>), rewrites includes, and keeps kernel bodies unchanged.</p>`},
     {id:"m4-hipify-tools", level:"Core", title:"hipify-perl vs hipify-clang", html:`
       <table>
         <tr><th></th><th>hipify-perl</th><th>hipify-clang</th></tr>
@@ -1490,6 +1507,15 @@ Module 5 — Profiling & optimization
 - Transpose: row-major index = row*width + col. Baseline: contiguous reads, strided writes (out[col*height+row] advances 'height' per thread) → uncoalesced. Coalescing: neighboring lanes → neighboring addresses → wide aligned transactions. Fix: LDS tiling — load tile rows coalesced, __syncthreads(), read swapped indices (tile[threadIdx.x][threadIdx.y]), store rows coalesced. TILE 16 → 256 threads; [TILE][TILE+1] padding reduces LDS bank conflicts (LDS has banks; same-bank accesses serialize).
 - SAXPY sweep: Beffective = 12N/t_avg; utilization = Beff/Bceiling. Sweep 64/128/256/512 threads/block with everything else fixed; best block size = where bandwidth plateaus. Block-size tuning can at best reach the bandwidth ceiling — never exceed it or make a memory-bound kernel compute-bound.
 - Precision: FP32 = 8 exp / 23 frac bits, ~7 digits; FP16 = 5/10, ~3–4 digits (small exponent, overflows); BF16 = 8/7, ~2–3 digits (keeps FP32 dynamic range). Mixed-precision GEMM: FP16/BF16 inputs → FP32 accumulator → FP16/BF16 or FP32 output. Faster because half the traffic + matrix instructions; FP32 accumulation reduces summation error over thousands of products but cannot recover input rounding loss.
+
+ANTICIPATED QUESTIONS — learners commonly ask these; answer confidently and immediately with the prepared framing instead of rediscovering it:
+- "PCA/PLS/least squares are just matrix multiplication — why a separate rocSOLVER?" → Multiplication and decomposition are different problems: rocBLAS computes raw products (GEMM — one massively parallel kernel; the BLAS analogue), rocSOLVER computes factorizations and solvers (SVD, QR, LU, Cholesky, eigenvalues — iterative multi-step algorithms with sequential dependencies; the LAPACK analogue). PCA's core step is an SVD/eigendecomposition, which cannot be expressed as a single GEMM. rocSOLVER is built ON TOP of rocBLAS — its factorization steps call GEMM/GEMV internally for bulk updates, so you use rocBLAS indirectly. API semantics: you say "give me the SVD of X" rather than assembling an eigensolver from GEMM calls; LAPACK parity makes CPU porting one-to-one. Hand-rolled PCA shows the boundary: form XᵀX with rocBLAS, then call rocSOLVER for the eigen part. Analogy: rocBLAS is multiplication; rocSOLVER is the structured recipe that uses multiplication many times to factor a matrix.
+- "Why is the CDNA wavefront 64 when NVIDIA's warp is 32?" → CDNA SIMD units are 16 lanes; a 64-thread wavefront executes over 4 cycles per instruction on one SIMD. AMD tuned CDNA for throughput with 64-wide lockstep; RDNA added wave32. More threads per wave = more work per issue, at the cost of coarser divergence granularity than NVIDIA's 32.
+- "Why does PyTorch keep the 'cuda' device string on AMD?" → backward-compatibility alias: torch.cuda dispatches to HIP on ROCm builds so identical code runs on both vendors; torch.version.hip reveals the backend.
+- "Which hipify tool should I start with?" → hipify-perl -examine first (zero setup, stats only); hipify-clang when the code is complex C++ (templates, namespaces) since it parses with Clang but requires a CUDA installation.
+- "Why FP32 accumulation if inputs are FP16/BF16?" → thousands of summed products compound rounding error and can overflow FP16's 5-bit exponent; FP32 accumulation reduces summation error but cannot recover precision already lost in the inputs.
+- "How do I tell memory-bound from compute-bound?" → arithmetic intensity = FLOPs ÷ HBM bytes; left of the roofline ridge = memory-bound, right = compute-bound; use rocprofv3 timing plus focused counters to test the hypothesis.
+When a comparison like rocBLAS-vs-rocSOLVER lands well in chat, offer to add it to the deck as an edit (rocm-append on the relevant slide).
 
 If the learner asks about something not in the course, answer briefly as general knowledge and label it as beyond the course.`;
 
