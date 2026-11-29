@@ -603,7 +603,7 @@ const MODULES = [
   GPGPU --> T["Today<br/>essentially all AI training and most HPC runs on GPUs"]
   classDef ember fill:#33261c,stroke:#c07840,color:#f5e8da
   class T ember</div>
-      <p>Each pixel's color could be computed independently — a naturally parallel workload. Deep learning turned that parallel engine into the accelerator for matrix math.</p>`,
+      <p>Each pixel's color could be computed independently — a naturally parallel workload. Deep learning turned that parallel engine into the accelerator for matrix math: <b>neural networks are stacks of matrix multiplies, convolutions, and reductions — massively parallel operations</b>, which is exactly what a GPU is built for.</p>`,
       cp:{q:"Why are GPUs a natural fit for deep learning?", opts:[
         "Neural network math (matrices, convolutions, reductions) is massively parallel — exactly what GPUs are built for",
         "GPUs have much higher clock speeds than CPUs",
@@ -1219,7 +1219,7 @@ $ docker run --rm --group-add=video --device=/dev/kfd --device=/dev/dri \\
   class C,HM host
   class CU,DM dev</div>
       <ul>
-        <li><b>Async by default</b> — the kernel launch returns immediately; the CPU can queue more work while the GPU executes.</li>
+        <li><b>Asynchronous by default</b> — the kernel launch returns immediately; the CPU can queue more work while the GPU executes.</li>
         <li><b>Sync only where you ask</b> — four mechanisms: blocking <code>hipMemcpy</code>, <code>hipDeviceSynchronize()</code>, <code>hipGetLastError()</code>, HIP events.</li>
       </ul>
       <div class="note"><span class="nl">Vocabulary</span><p>Host memory is <b>DRAM</b>, device memory is <b>HBM</b>. Convention: host pointers prefixed <code>h_</code>, device pointers <code>d_</code>.</p></div>`,
@@ -1237,7 +1237,8 @@ $ docker run --rm --group-add=video --device=/dev/kfd --device=/dev/dri \\
   W --> S["SIMD — 16 lanes<br/>16 lanes per cycle → 64 threads over 4 cycles"]</div>
       <p>Each thread finds <b>which element it owns</b> from built-in variables:</p>
       <pre><code>int i = blockIdx.x * blockDim.x + threadIdx.x;</code></pre>
-      <p>Launch config: <code>kernel&lt;&lt;&lt;number_of_blocks, threads_per_block&gt;&gt;&gt;(arguments...)</code>.</p>`,
+      <p>Launch config: <code>kernel&lt;&lt;&lt;number_of_blocks, threads_per_block&gt;&gt;&gt;(arguments...)</code>.</p>
+      <p>A kernel is declared <code>__global__</code> and — because it's a launch entry point with no host caller to receive a value — <b>must return <code>void</code></b>; results come back through memory (output buffer arguments).</p>`,
       cp:{q:"A __global__ kernel function must return which type?", opts:[
         "void","int","float","float*"
       ], a:0, why:"Kernels are launch entry points — there's no host caller to receive a return value, so they must return void. Results come back through memory (output buffer arguments)."}},
