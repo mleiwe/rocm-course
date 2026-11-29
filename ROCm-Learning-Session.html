@@ -917,10 +917,7 @@ const MODULES = [
   A["Your application<br/>PyTorch / JAX / TensorFlow / your code"] --> L["ROCm libraries — the focus of this module<br/>rocBLAS · MIOpen · rocFFT · …"]
   L --> H["HIP runtime<br/>C++ runtime API"]
   H --> S["HSA runtime + amdgpu driver"]
-  S --> W["AMD Instinct GPU hardware<br/>CUs · MFMA · HBM · Infinity Fabric"]</div>`,
-      cp:{q:"Which ROCm library is responsible for dense GEMM (general matrix multiply)?", opts:[
-        "rocBLAS","rocSPARSE","rocFFT","rocSOLVER"
-      ], a:0, why:"rocBLAS implements BLAS; GEMM (level-3, dense matrix–matrix multiply) is its core routine. rocSPARSE handles sparse formats, rocFFT does FFTs, rocSOLVER builds factorizations on top of rocBLAS."}},
+  S --> W["AMD Instinct GPU hardware<br/>CUs · MFMA · HBM · Infinity Fabric"]</div>`},
     {id:"m3-libs", level:"Basic", title:"The seven compute libraries", html:`
       <table>
         <tr><th>Library</th><th>What it does</th><th>Used for</th></tr>
@@ -931,7 +928,20 @@ const MODULES = [
         <tr><td><code>rocRAND</code></td><td>Pseudo- and quasi-random generators</td><td>Simulation, sampling, Monte Carlo</td></tr>
         <tr><td><code>rocSPARSE</code></td><td>Sparse formats: CSR, CSC, COO, ELL, BSR, HYB</td><td>Graphs, recommenders, sparse solvers</td></tr>
         <tr><td><code>rocPRIM / hipCUB</code></td><td>Reduce, scan, sort, select</td><td>Custom kernel building blocks</td></tr>
-      </table>`},
+      </table>
+      <h3>When do you reach for each one?</h3>
+      <ul>
+        <li><b>rocBLAS / hipBLASLt</b> — you're training or serving an LLM: every linear layer and attention head is a dense GEMM.</li>
+        <li><b>MIOpen</b> — you're classifying X-rays with a CNN or running a diffusion model's U-Net: convolutions, batch-norm, pooling.</li>
+        <li><b>rocFFT</b> — you're doing spectral analysis: audio and radar processing, vibration analysis, MRI reconstruction — or hunting cycles in financial time series.</li>
+        <li><b>rocSOLVER</b> — you're fitting a regression (QR), running PCA (SVD), or solving a structural system (Cholesky).</li>
+        <li><b>rocRAND</b> — you're running Monte Carlo: option pricing (Sobol quasi-random sequences), physics sampling, randomized ML.</li>
+        <li><b>rocSPARSE</b> — your matrix is mostly zeros: GNN adjacency, recommender user×item matrices, FEM/PDE solvers.</li>
+        <li><b>rocPRIM / hipCUB</b> — you're writing a custom kernel and need a parallel sort, scan, or filter as a building block.</li>
+      </ul>`,
+      cp:{q:"Which ROCm library is responsible for dense GEMM (general matrix multiply)?", opts:[
+        "rocBLAS","rocSPARSE","rocFFT","rocSOLVER"
+      ], a:0, why:"rocBLAS implements BLAS; GEMM (level-3, dense matrix–matrix multiply) is its core routine. rocSPARSE handles sparse formats, rocFFT does FFTs, rocSOLVER builds factorizations on top of rocBLAS."}},
     {id:"m3-gemm", level:"Core", title:"rocBLAS — BLAS levels and GEMM", html:`
       <p><b>BLAS levels:</b> L1 vector–vector (AXPY, DOT) · L2 matrix–vector (GEMV) · L3 matrix–matrix (<b>GEMM</b>).</p>
       <p><code>GEMM: D = α·A·B + β·C</code> — sits inside every linear layer and attention head. Why rocBLAS is fast:</p>
@@ -1459,6 +1469,7 @@ Module 3 — Libraries & frameworks
 - rocBLAS/hipBLASLt: dense BLAS; L1 vector (AXPY/DOT), L2 matrix-vector (GEMV), L3 GEMM (D = α·A·B + β·C). GEMM is in every linear layer/attention head. Fast because: MFMA engine, per-CDNA tile sizes for LDS reuse, tuned pipeline depth. hipBLASLt: programmable layouts/heuristics, fused bias+activation epilogue, FP8 on CDNA3+.
 - MIOpen = cuDNN analogue: conv (2D/3D multi-algo: Winograd/GEMM/direct/implicit-GEMM), batch norm, pooling, activations, RNN/LSTM, softmax; fp32/fp16/bf16/int8. Autotune caches: FindDb (which algorithm), PerfDb (how tuned: tile/block size), kernel cache (avoid recompiles) — "learn once, reuse later". Fusion (conv+bias+relu in one kernel) cuts HBM traffic and launch overhead.
 - rocFFT (1D/2D/3D, batched, R2C/C2R/C2C, FP16/32/64), rocSOLVER (LU, Cholesky, QR, SVD, eigenvalue), rocRAND (PRNG: XORWOW, MT19937, Philox…; QRNG low-discrepancy: Sobol — for quasi-MC, integration, finance), rocSPARSE (CSR/CSC/COO/ELL/BSR/HYB; SpMV/SpMM/SpGEMM; GNN adjacency example: 10k×10k dense fp32 = 400 MB vs CSR ≈ 840 KB), rocPRIM/hipCUB (reduce, scan O(log N), sort, select).
+- Real-world triggers per library: rocBLAS = training/serving LLMs (every linear layer is a GEMM); MIOpen = CNN image classification (X-rays) or diffusion U-Nets; rocFFT = spectral analysis (audio, radar, vibration, MRI reconstruction, cycles in financial time series); rocSOLVER = regression fitting (QR), PCA (SVD), structural systems (Cholesky); rocRAND = Monte Carlo option pricing (Sobol quasi-random), physics sampling; rocSPARSE = mostly-zero matrices (GNN adjacency, recommender user×item, FEM/PDE); rocPRIM = custom kernels needing parallel sort/scan/filter.
 - Three customization paths: ① ROCm libraries (easiest) ② Triton — Python kernel DSL, @triton.jit, @triton.autotune, portable AMD/NVIDIA, codegen path for torch.compile on AMD ③ raw HIP (max control).
 - PyTorch on ROCm: uses torch.cuda API and 'cuda' device string as a compatibility alias mapping onto HIP (no emulation, no NVIDIA runtime on AMD). to(device) → hipMemcpy; model/backward → MIOpen + rocBLAS GEMMs; optimizer.step → HIP kernels. torch.compile → TorchInductor → Triton kernels: operator fusion, fewer launches, memory planning, optional max-autotune.
 - RCCL = NCCL counterpart. All-Reduce (Σ to every GPU; data-parallel gradient sync), All-Gather (concatenate shards; FSDP/ZeRO-3), Reduce-Scatter (reduce then shard; FSDP/ZeRO-3), Broadcast (one-to-many init sync), All-to-All (MoE token routing). In-node xGMI/PCIe; cross-node RoCE/InfiniBand/TCP.
