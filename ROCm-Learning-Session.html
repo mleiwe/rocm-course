@@ -1032,14 +1032,47 @@ const MODULES = [
       </ol>`},
     {id:"m3-pytorch", level:"Core", title:"PyTorch on ROCm", html:`
       <p>Same workflows, same <code>torch.cuda</code> API — on AMD, the <code>'cuda'</code> device string is a <b>compatibility alias that maps onto HIP</b>.</p>
+      <h3>How each training-loop step maps down</h3>
       <table>
-        <tr><th>PyTorch op</th><th>Maps to</th></tr>
-        <tr><td><code>inputs.to(device)</code></td><td><code>hipMemcpy</code> / <code>hipMemcpyAsync</code></td></tr>
-        <tr><td><code>model(inputs)</code></td><td>MIOpen + rocBLAS/hipBLASLt GEMMs + HIP kernels</td></tr>
-        <tr><td><code>loss.backward()</code></td><td>Autograd → the same GEMM/primitive kernels</td></tr>
-        <tr><td><code>optimizer.step()</code></td><td>HIP parameter-update kernels</td></tr>
+        <tr><th>PyTorch op</th><th>What actually runs</th><th>Parallel to the M4 HIP workflow</th></tr>
+        <tr>
+          <td><code>inputs.to(device)</code></td>
+          <td><code>hipMemcpy</code> (sync) or <code>hipMemcpyAsync</code> on the current stream — host DRAM → GPU HBM by DMA</td>
+          <td>Step "copy in": <code>hipMemcpy(d_A, h_A, ..., hipMemcpyHostToDevice)</code></td>
+        </tr>
+        <tr>
+          <td><code>optimizer.zero_grad()</code></td>
+          <td>HIP fill/zero kernels on the gradient buffers</td>
+          <td>Device-side work with no CPU equivalent — managed for you</td>
+        </tr>
+        <tr>
+          <td><code>model(inputs)</code></td>
+          <td>Dozens of GPU kernels enqueued: rocBLAS/hipBLASLt GEMMs for linear layers, MIOpen for conv/batch-norm, custom HIP kernels for the rest</td>
+          <td>Step "launch kernel" — but instead of one launch, a whole queue of async launches</td>
+        </tr>
+        <tr>
+          <td><code>loss.item()</code> / <code>print(loss)</code></td>
+          <td>Forces a <b>device-to-host copy and sync</b> — the GPU catches up here</td>
+          <td>Step "copy out": <code>hipMemcpy(..., hipMemcpyDeviceToHost)</code> — the one blocking point</td>
+        </tr>
+        <tr>
+          <td><code>loss.backward()</code></td>
+          <td>Autograd replays the recorded ops in reverse: the <i>same</i> MIOpen/rocBLAS kernels' backward passes + HIP kernels</td>
+          <td>More launches — gradients accumulate into device buffers, never touching the host</td>
+        </tr>
+        <tr>
+          <td><code>optimizer.step()</code></td>
+          <td>HIP element-wise parameter-update kernels (SGD/AdamW) reading grads + params in HBM</td>
+          <td>More launches — still all on device</td>
+        </tr>
       </table>
-      <p>PyTorch does not talk to HIP directly for standard ops — it goes through the libraries, which call HIP underneath.</p>`},
+      <h3>The sync pattern carries over exactly</h3>
+      <ul>
+        <li>PyTorch code is <b>async by default</b>, like raw HIP: <code>model(inputs)</code> returns before the GPU finishes; the CPU just keeps queuing kernels.</li>
+        <li>You only pay for a sync when you <b>read a value back</b> — <code>loss.item()</code>, <code>print(tensor)</code>, or <code>tensor.cpu()</code>. That's the M4 rule ("synchronize before reading results") showing through the framework.</li>
+        <li>This is why you should <b>not</b> call <code>.item()</code> every iteration: it stalls the pipeline every step. Accumulate losses on device, sync once per epoch.</li>
+      </ul>
+      <div class="note"><span class="nl">Layering</span><p>PyTorch does not talk to HIP directly for standard ops — it goes through the libraries, which call HIP underneath. One line of Python becomes a queue of library and HIP kernels; the framework manages the M4 workflow for you.</p></div>`},
     {id:"m3-compile", level:"Core", title:"torch.compile — fusion at the framework level", html:`
       <p>A one-line change: <code>model = torch.compile(model)</code>. Default backend = TorchInductor; on AMD it emits <b>Triton kernels</b> and calls ROCm libraries.</p>
       <div class="mermaid">flowchart LR
@@ -1080,14 +1113,45 @@ const MODULES = [
     AA["All-to-All — chunk per destination"]
   end</div>
       <table>
-        <tr><th>Collective</th><th>Used for</th></tr>
-        <tr><td>All-Reduce</td><td>Data-parallel gradient sync</td></tr>
-        <tr><td>All-Gather</td><td>FSDP / ZeRO-3 parameter gather</td></tr>
-        <tr><td>Reduce-Scatter</td><td>FSDP / ZeRO-3 gradient sharding</td></tr>
-        <tr><td>Broadcast</td><td>Initial parameter sync</td></tr>
-        <tr><td>All-to-All</td><td>MoE token routing</td></tr>
+        <tr><th>Collective</th><th>Step by step</th><th>Single-GPU parallel</th><th>Used for</th></tr>
+        <tr>
+          <td>All-Reduce</td>
+          <td>Each GPU reduces (Σ) its buffer with the others in ring or tree order; the combined result ends up <b>identical on every GPU</b></td>
+          <td>Summing 8 tensors locally: <code>sum(t for t in tensors)</code> — then copying that sum to all 8 "CPUs"</td>
+          <td>Data-parallel gradient sync (the average of N GPUs' gradients)</td>
+        </tr>
+        <tr>
+          <td>All-Gather</td>
+          <td>Each GPU contributes its shard; all shards are concatenated and <b>every GPU receives the full array</b></td>
+          <td>Collecting 8 slices of a split tensor into one local tensor</td>
+          <td>FSDP / ZeRO-3: reassemble sharded parameters before each forward pass</td>
+        </tr>
+        <tr>
+          <td>Reduce-Scatter</td>
+          <td>Reduce across GPUs <i>and</i> shard the result: each GPU keeps <b>one reduced chunk</b> (the inverse of All-Gather)</td>
+          <td>Sum the full array locally, then keep only your slice of it</td>
+          <td>FSDP / ZeRO-3: reduce gradients and shard them in one pass</td>
+        </tr>
+        <tr>
+          <td>Broadcast</td>
+          <td>One GPU's array is sent out unchanged; <b>all GPUs end with the same copy</b> (one-to-many, no combining)</td>
+          <td>Copying one tensor to 8 devices — like a <code>hipMemcpy</code> fanned out</td>
+          <td>Initial parameter sync at training start</td>
+        </tr>
+        <tr>
+          <td>All-to-All</td>
+          <td>Each GPU sends a <i>different</i> chunk to every other GPU; each receives one chunk per destination</td>
+          <td>No local equivalent — it's an 8-way transpose across devices</td>
+          <td>MoE token routing: send each token to the GPU holding its expert</td>
+        </tr>
       </table>
-      <p>Topology-aware paths: within a node xGMI / Infinity Fabric or PCIe; across nodes RoCE, InfiniBand, or TCP/IP.</p>`,
+      <h3>How they compose</h3>
+      <ul>
+        <li><b>Gradient sync (data-parallel):</b> each GPU computes gradients on its own batch → <b>All-Reduce</b> → every GPU now holds the same averaged gradient → <code>optimizer.step()</code> runs identically everywhere.</li>
+        <li><b>ZeRO-3 / FSDP:</b> parameters are sharded → <b>All-Gather</b> before each layer's forward/backward → <b>Reduce-Scatter</b> on the gradients → shard again. All-Gather + Reduce-Scatter = one All-Reduce's worth of data movement, split to save memory.</li>
+        <li>All collectives run <b>asynchronously on streams</b>, like the HIP launches in Module 4 — the CPU enqueues and synchronizes where it reads results.</li>
+      </ul>
+      <p>Topology-aware paths: within a node xGMI / Infinity Fabric or PCIe; across nodes RoCE, InfiniBand, or TCP/IP. RCCL picks ring vs tree algorithms per message size and topology.</p>`,
       cp:{q:"Which RCCL collective sums data across all GPUs and returns the identical full result to every GPU?", opts:[
         "All-Reduce","Broadcast","All-Gather","All-to-All"
       ], a:0, why:"All-Reduce combines (typically sums) all GPUs' buffers and delivers the identical full result to every GPU — the workhorse of gradient averaging. Broadcast/All-Gather move data without summing; All-to-All exchanges distinct chunks."}},
@@ -1488,8 +1552,8 @@ Module 3 — Libraries & frameworks
 - rocFFT (1D/2D/3D, batched, R2C/C2R/C2C, FP16/32/64), rocSOLVER (LU, Cholesky, QR, SVD, eigenvalue), rocRAND (PRNG: XORWOW, MT19937, Philox…; QRNG low-discrepancy: Sobol — for quasi-MC, integration, finance), rocSPARSE (CSR/CSC/COO/ELL/BSR/HYB; SpMV/SpMM/SpGEMM; GNN adjacency example: 10k×10k dense fp32 = 400 MB vs CSR ≈ 840 KB), rocPRIM/hipCUB (reduce, scan O(log N), sort, select).
 - Real-world triggers per library: rocBLAS = training/serving LLMs (every linear layer is a GEMM); MIOpen = CNN image classification (X-rays) or diffusion U-Nets; rocFFT = spectral analysis (audio, radar, vibration, MRI reconstruction, cycles in financial time series); rocSOLVER = regression fitting (QR), PCA (SVD), structural systems (Cholesky); rocRAND = Monte Carlo option pricing (Sobol quasi-random), physics sampling; rocSPARSE = mostly-zero matrices (GNN adjacency, recommender user×item, FEM/PDE); rocPRIM = custom kernels needing parallel sort/scan/filter.
 - Three customization paths: ① ROCm libraries (easiest) ② Triton — Python kernel DSL, @triton.jit, @triton.autotune, portable AMD/NVIDIA, codegen path for torch.compile on AMD ③ raw HIP (max control).
-- PyTorch on ROCm: uses torch.cuda API and 'cuda' device string as a compatibility alias mapping onto HIP (no emulation, no NVIDIA runtime on AMD). to(device) → hipMemcpy; model/backward → MIOpen + rocBLAS GEMMs; optimizer.step → HIP kernels. torch.compile → TorchInductor → Triton kernels: operator fusion, fewer launches, memory planning, optional max-autotune.
-- RCCL = NCCL counterpart. All-Reduce (Σ to every GPU; data-parallel gradient sync), All-Gather (concatenate shards; FSDP/ZeRO-3), Reduce-Scatter (reduce then shard; FSDP/ZeRO-3), Broadcast (one-to-many init sync), All-to-All (MoE token routing). In-node xGMI/PCIe; cross-node RoCE/InfiniBand/TCP.
+- PyTorch on ROCm: uses torch.cuda API and 'cuda' device string as a compatibility alias mapping onto HIP (no emulation, no NVIDIA runtime on AMD). Step mapping: to(device) → hipMemcpy/hipMemcpyAsync (host DRAM → HBM DMA; the "copy in" step); optimizer.zero_grad() → HIP fill kernels; model(inputs) → a queue of async launches (rocBLAS/hipBLASLt GEMMs, MIOpen conv/batch-norm, custom HIP kernels); loss.item()/print(tensor) → forces device-to-host copy + sync (the "copy out"/blocking point — avoid per-iteration .item(), accumulate on device and sync once per epoch); loss.backward() → autograd replays the same kernels' backward passes into device buffers; optimizer.step() → HIP element-wise update kernels. Sync pattern carries over from raw HIP: async by default, sync only when reading values back. torch.compile → TorchInductor → Triton kernels: operator fusion, fewer launches, memory planning, optional max-autotune.
+- RCCL = NCCL counterpart. All-Reduce (ring/tree reduce of every GPU's buffer, result identical on all GPUs; single-GPU parallel = summing tensors locally then fanning the sum out; data-parallel gradient sync), All-Gather (each contributes a shard, all receive the concatenation; = collecting split slices; FSDP/ZeRO-3 parameter reassembly), Reduce-Scatter (reduce + shard: each keeps one reduced chunk; inverse of All-Gather; FSDP/ZeRO-3 gradient reduce+shard), Broadcast (one-to-many unchanged copy, like a fanned hipMemcpy; initial parameter sync), All-to-All (each sends a different chunk per destination; no local equivalent, an 8-way device transpose; MoE token routing). Compose: data-parallel step = gradients → All-Reduce → identical averaged grads everywhere → optimizer.step() runs identically. ZeRO-3/FSDP = All-Gather per layer + Reduce-Scatter on grads (one All-Reduce's data movement, split to save memory). Collectives run async on streams like HIP launches; in-node xGMI/PCIe, cross-node RoCE/InfiniBand/TCP; ring vs tree picked per message size and topology.
 - vLLM: PagedAttention (KV cache in pages), continuous batching, quantization, OpenAI-compatible API — high-throughput LLM serving on ROCm.
 
 Module 4 — HIP programming & porting
