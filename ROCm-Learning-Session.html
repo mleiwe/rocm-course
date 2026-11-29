@@ -633,33 +633,6 @@ const MODULES = [
         <tr><td>Good at</td><td>Serial, branchy, irregular code</td><td>Data-parallel workloads — one instruction, many threads</td></tr>
         <tr><td>Example</td><td>EPYC 9754 ~18–25 TFLOPS BF16</td><td>MI300X ~1300 TFLOPS FP16/BF16</td></tr>
       </table>`},
-    {id:"m1-latency", level:"Core", title:"Why GPUs win: hiding memory latency", html:`
-      <p>GPUs aren't fast just because of parallelism. The real trick is <b>hiding memory latency</b> — and it works because of two facts about the chip:</p>
-      <ul>
-        <li>A <b>SIMD unit</b> executes one instruction for a group of threads at a time. When those threads stall waiting on <b>HBM</b> (the GPU's big, slow off-chip memory — hundreds of cycles per access), the SIMD would sit idle with nothing to do.</li>
-        <li>But the hardware keeps <b>many groups of threads resident</b> on each SIMD. When group A stalls on HBM, the scheduler switches to group B <b>in the very next cycle, at zero cost</b> — no registers saved, no context switched, B is already resident.</li>
-      </ul>
-      <div class="mermaid">flowchart LR
-  subgraph ONE["One group of threads — latency NOT hidden"]
-    direction LR
-    A1["group A runs"] --> A2["group A stalls on HBM<br/>SIMD sits IDLE"] --> A3["group A resumes"]
-  end
-  subgraph TWO["Many groups resident — latency hidden"]
-    direction LR
-    B1["group A runs"] --> B2["A stalls on HBM<br/>switch to group B"] --> B3["B runs · A waits<br/>SIMD never idle"]
-  end
-  classDef idle fill:#3a2424,stroke:#b05a5a,color:#f2dede
-  classDef good fill:#1d3a2a,stroke:#4caf7d,color:#e0f2e8
-  class A2 idle
-  class B3 good</div>
-      <p>Two ways to hide latency, shown above: the left timeline is one group of threads — the SIMD idles during every memory stall. The right is the GPU's answer — keep many groups resident so somebody is always ready to run.</p>
-      <div class="note"><span class="nl">Key insight</span><p>CPUs <b>avoid</b> latency (big caches, clever prediction). GPUs <b>drown</b> it — they keep so much work queued that slow memory never stalls the machine. Result: 10–100× more compute per dollar and per watt on data-parallel work.</p></div>`,
-      cp:{q:"What is the primary architectural reason a GPU achieves high throughput on data-parallel workloads?", opts:[
-        "Thousands of in-flight threads that hide memory latency",
-        "Far larger per-core caches than any CPU offers",
-        "Much higher clock speed per thread than a CPU",
-        "Deep out-of-order execution and branch prediction"
-      ], a:0, why:"GPUs keep an enormous number of threads in flight; when one group stalls on memory, another runs immediately, so latency is hidden by occupancy. GPU caches are small, clocks are lower, and execution is mostly in-order — the opposite of the CPU playbook."}},
     {id:"m1-simd", level:"Basic", title:"What is a SIMD unit?", html:`
       <p><b>SIMD = Single Instruction, Multiple Data.</b> A SIMD unit is the GPU's vector engine: it executes <b>one instruction across many data elements at once</b>.</p>
       <ul>
@@ -693,6 +666,33 @@ const MODULES = [
   class HBM slow
   class XCD fast</div>
       <p>Remember the hierarchy: HBM is <b>big and slow</b>; registers and LDS are <b>tiny and fast</b>; the caches in between. Optimizing a kernel is largely the art of not waiting on HBM.</p>`},
+    {id:"m1-latency", level:"Core", title:"Why GPUs win: hiding memory latency", html:`
+      <p>GPUs aren't fast just because of parallelism. The real trick is <b>hiding memory latency</b> — and it works because of two facts about the chip:</p>
+      <ul>
+        <li>A <b>SIMD unit</b> executes one instruction for a group of threads at a time. When those threads stall waiting on <b>HBM</b> (the GPU's big, slow off-chip memory — hundreds of cycles per access), the SIMD would sit idle with nothing to do.</li>
+        <li>But the hardware keeps <b>many groups of threads resident</b> on each SIMD. When group A stalls on HBM, the scheduler switches to group B <b>in the very next cycle, at zero cost</b> — no registers saved, no context switched, B is already resident.</li>
+      </ul>
+      <div class="mermaid">flowchart LR
+  subgraph ONE["One group of threads — latency NOT hidden"]
+    direction LR
+    A1["group A runs"] --> A2["group A stalls on HBM<br/>SIMD sits IDLE"] --> A3["group A resumes"]
+  end
+  subgraph TWO["Many groups resident — latency hidden"]
+    direction LR
+    B1["group A runs"] --> B2["A stalls on HBM<br/>switch to group B"] --> B3["B runs · A waits<br/>SIMD never idle"]
+  end
+  classDef idle fill:#3a2424,stroke:#b05a5a,color:#f2dede
+  classDef good fill:#1d3a2a,stroke:#4caf7d,color:#e0f2e8
+  class A2 idle
+  class B3 good</div>
+      <p>Two ways to hide latency, shown above: the left timeline is one group of threads — the SIMD idles during every memory stall. The right is the GPU's answer — keep many groups resident so somebody is always ready to run.</p>
+      <div class="note"><span class="nl">Key insight</span><p>CPUs <b>avoid</b> latency (big caches, clever prediction). GPUs <b>drown</b> it — they keep so much work queued that slow memory never stalls the machine. Result: 10–100× more compute per dollar and per watt on data-parallel work.</p></div>`,
+      cp:{q:"What is the primary architectural reason a GPU achieves high throughput on data-parallel workloads?", opts:[
+        "Thousands of in-flight threads that hide memory latency",
+        "Far larger per-core caches than any CPU offers",
+        "Much higher clock speed per thread than a CPU",
+        "Deep out-of-order execution and branch prediction"
+      ], a:0, why:"GPUs keep an enormous number of threads in flight; when one group stalls on memory, another runs immediately, so latency is hidden by occupancy. GPU caches are small, clocks are lower, and execution is mostly in-order — the opposite of the CPU playbook."}},
     {id:"m1-roc", level:"Basic", title:"What is AMD ROCm?", html:`
       <p><b>ROCm</b> is AMD's <b>open software stack for GPU computing</b>: runtime, compilers, libraries, and tools. Combined with an AMD GPU (Instinct or Radeon), it gives you accelerated compute for AI, HPC, and GPU applications.</p>
       <div class="mermaid">flowchart TD
@@ -2054,7 +2054,15 @@ async function runMermaid(nodes){
   }
   for(const el of list){
     if(el.dataset.mmdDone || el.querySelector("svg")) continue;
-    const src = el.textContent.trim();
+    // Reconstruct the source keeping <br> elements: textContent alone would
+    // drop them and run multi-line labels together ("HBMswitch").
+    let src = "";
+    el.childNodes.forEach(n => {
+      if(n.nodeType === 3) src += n.nodeValue;
+      else if(n.nodeType === 1 && n.tagName === "BR") src += "<br/>";
+      else src += n.textContent;
+    });
+    src = src.trim();
     if(!src) continue;
     try{
       const {svg} = await mermaid.render("mmd-" + (++mermaidSeq) + "-" + Date.now(), src);
